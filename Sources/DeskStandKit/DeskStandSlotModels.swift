@@ -163,6 +163,31 @@ public final class DeskStandSlotStore<Kind: DeskStandWidgetKind> {
         save()
     }
 
+    /// Returns `true` if `sourceSlotID` and `targetSlotID` can legally exchange widgets.
+    public func canSwap(_ sourceSlotID: String, with targetSlotID: String) -> Bool {
+        guard sourceSlotID != targetSlotID,
+              let sourceSlot = slotByID[sourceSlotID],
+              let targetSlot = slotByID[targetSlotID] else {
+            return false
+        }
+        let sourceWidget = widget(for: sourceSlotID)
+        let targetWidget = widget(for: targetSlotID)
+        return descriptorByKind[sourceWidget]?.supports(targetSlot.size) == true
+            && descriptorByKind[targetWidget]?.supports(sourceSlot.size) == true
+    }
+
+    /// Swaps the widgets displayed by two slots (works across different sizes when both widgets support both sizes).
+    @discardableResult
+    public func swapSlots(_ sourceSlotID: String, _ targetSlotID: String) -> Bool {
+        guard canSwap(sourceSlotID, with: targetSlotID) else { return false }
+        let sourceWidget = widget(for: sourceSlotID)
+        let targetWidget = widget(for: targetSlotID)
+        assignments[sourceSlotID] = targetWidget
+        assignments[targetSlotID] = sourceWidget
+        save()
+        return true
+    }
+
     public func resetToDefaults() {
         var resolved: [String: Kind] = [:]
         for slot in slots {

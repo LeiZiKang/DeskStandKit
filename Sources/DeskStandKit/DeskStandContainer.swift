@@ -21,9 +21,13 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
     private let stand: (DeskStandContext) -> Stand
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var ceremonyPhase: DeskStandCeremonyPhase = .idle
     @State private var ceremonyStarted = false
     @State private var ceremonyTask: Task<Void, Never>?
+    #if canImport(UIKit)
+    @State private var motionMonitor = DeskStandMotionMonitor()
+    #endif
 
     public init(
         isManuallyPresented: Binding<Bool> = .constant(false),
@@ -73,6 +77,9 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
                     withAnimation(.easeInOut(duration: 0.22)) {
                         isManuallyPresented = false
                     }
+                    #if canImport(UIKit)
+                    motionMonitor.stop(releaseOverride: true)
+                    #endif
                 }
             )
 
@@ -91,6 +98,7 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
             }
             .animation(.easeInOut(duration: 0.22), value: isActive)
             .onAppear {
+                syncMotionMonitor()
                 if isActive {
                     updateIdleTimer(active: true)
                     onActiveChange?(true)
@@ -98,6 +106,21 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
                         startCeremony(shouldPlay: shouldPlayCeremony)
                     }
                 }
+            }
+            .onChange(of: scenePhase) { _, _ in
+                syncMotionMonitor()
+            }
+            .onChange(of: isSuspended) { _, _ in
+                syncMotionMonitor()
+            }
+            .onChange(of: preferences.autoLandscapeEnabled) { _, _ in
+                syncMotionMonitor()
+            }
+            .onChange(of: preferences.bypassPortraitLock) { _, _ in
+                syncMotionMonitor()
+            }
+            .onChange(of: isManuallyPresented) { _, _ in
+                syncMotionMonitor()
             }
             .onChange(of: isActive) { _, active in
                 updateIdleTimer(active: active)
@@ -116,11 +139,25 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
             .onDisappear {
                 stopCeremony()
                 updateIdleTimer(active: false)
+                #if canImport(UIKit)
+                motionMonitor.stop(releaseOverride: true)
+                #endif
                 if isActive {
                     onActiveChange?(false)
                 }
             }
         }
+    }
+
+    private func syncMotionMonitor() {
+        #if canImport(UIKit)
+        guard !Self.isRunningForPreviews else { return }
+        let shouldMonitor = scenePhase == .active
+            && !isSuspended
+            && preferences.autoLandscapeEnabled
+            && preferences.bypassPortraitLock
+        motionMonitor.update(enabled: shouldMonitor, isManuallyPresented: isManuallyPresented)
+        #endif
     }
 
     private func startCeremony(shouldPlay: Bool) {

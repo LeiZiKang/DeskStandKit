@@ -15,6 +15,8 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
     private let burnInDriftEnabled: Bool
     private let maxDriftAmplitude: CGFloat
     private let hudAutoHideDelay: Duration
+    private let isPagingDisabled: Bool
+    private let isTimelinePaused: Bool
     private let pageContent: (DeskStandPage, Date) -> PageContent
     private let extraControls: () -> ExtraControls
 
@@ -33,11 +35,13 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
         ambientGlow: Color = .clear,
         copy: DeskStandHUDCopy = .default,
         fixedClock: Date? = nil,
-        tickInterval: TimeInterval = 1,
+        tickInterval: TimeInterval = 30,
         burnInDriftEnabled: Bool = true,
         maxDriftAmplitude: CGFloat = 4,
         hudInitiallyVisible: Bool = false,
         hudAutoHideDelay: Duration = .seconds(4.5),
+        isPagingDisabled: Bool = false,
+        isTimelinePaused: Bool = false,
         @ViewBuilder pageContent: @escaping (DeskStandPage, Date) -> PageContent,
         @ViewBuilder extraControls: @escaping () -> ExtraControls = { EmptyView() }
     ) {
@@ -53,6 +57,8 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
         self.burnInDriftEnabled = burnInDriftEnabled
         self.maxDriftAmplitude = maxDriftAmplitude
         self.hudAutoHideDelay = hudAutoHideDelay
+        self.isPagingDisabled = isPagingDisabled
+        self.isTimelinePaused = isTimelinePaused
         self.pageContent = pageContent
         self.extraControls = extraControls
 
@@ -67,7 +73,11 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
         Group {
             if let fixedClock {
                 stageBody(now: fixedClock)
+            } else if isTimelinePaused {
+                stageBody(now: Date())
             } else {
+                // 30s cadence avoids per-second full-tree rebuilds during horizontal swipes and sheet scrolling
+                // while keeping HH:mm clocks and burn-in pixel shift accurate.
                 TimelineView(.periodic(from: .now, by: tickInterval)) { timeline in
                     stageBody(now: timeline.date)
                 }
@@ -115,8 +125,12 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
             pagedSurface(now: now)
                 .offset(drift)
                 .modifier(NightRedModifier(active: preferences.tone == .nightRed))
-                .contentShape(Rectangle())
-                .onTapGesture { toggleHUD() }
+                .simultaneousGesture(
+                    TapGesture().onEnded {
+                        guard !isPagingDisabled else { return }
+                        toggleHUD()
+                    }
+                )
 
             if preferences.isDimmed {
                 Color.black
@@ -141,6 +155,10 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
     private func pagedSurface(now: Date) -> some View {
         if pages.count <= 1, let only = pages.first {
             pageContent(only, now)
+        } else if isPagingDisabled {
+            if let current = pages.first(where: { $0.id == selectedPageID }) ?? pages.first {
+                pageContent(current, now)
+            }
         } else {
             #if os(iOS)
             TabView(selection: $selectedPageID) {

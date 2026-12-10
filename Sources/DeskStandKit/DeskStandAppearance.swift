@@ -84,6 +84,10 @@ public final class DeskStandPreferences {
     public var autoLandscapeEnabled: Bool {
         didSet { save() }
     }
+    /// Allows Desk Mode to detect physical landscape via accelerometer and rotate even when Portrait Lock is on.
+    public var bypassPortraitLock: Bool {
+        didSet { save() }
+    }
     public var clockSize: DeskStandClockSize {
         didSet { save() }
     }
@@ -101,6 +105,7 @@ public final class DeskStandPreferences {
         defaultKeepAwake: Bool = true,
         defaultPageID: String = "",
         defaultAutoLandscape: Bool = true,
+        defaultBypassPortraitLock: Bool = true,
         defaultClockSize: DeskStandClockSize = .standard
     ) {
         self.storageKey = storageKey
@@ -111,6 +116,7 @@ public final class DeskStandPreferences {
         self.keepAwake = defaultKeepAwake
         self.selectedPageID = defaultPageID
         self.autoLandscapeEnabled = defaultAutoLandscape
+        self.bypassPortraitLock = defaultBypassPortraitLock
         self.clockSize = defaultClockSize
 
         if let data = self.defaults?.data(forKey: storageKey),
@@ -120,6 +126,7 @@ public final class DeskStandPreferences {
             self.keepAwake = decoded.keepAwake
             self.selectedPageID = decoded.selectedPageID
             self.autoLandscapeEnabled = decoded.autoLandscapeEnabled
+            self.bypassPortraitLock = decoded.bypassPortraitLock ?? defaultBypassPortraitLock
             self.clockSize = decoded.clockSize ?? defaultClockSize
         }
         self.isLoading = false
@@ -135,6 +142,7 @@ public final class DeskStandPreferences {
         keepAwake = true
         selectedPageID = defaultPageID
         autoLandscapeEnabled = true
+        bypassPortraitLock = true
         clockSize = .standard
     }
 
@@ -146,6 +154,7 @@ public final class DeskStandPreferences {
             keepAwake: keepAwake,
             selectedPageID: selectedPageID,
             autoLandscapeEnabled: autoLandscapeEnabled,
+            bypassPortraitLock: bypassPortraitLock,
             clockSize: clockSize
         )
         if let data = try? JSONEncoder().encode(snapshot) {
@@ -159,6 +168,7 @@ public final class DeskStandPreferences {
         var keepAwake: Bool
         var selectedPageID: String
         var autoLandscapeEnabled: Bool
+        var bypassPortraitLock: Bool?
         var clockSize: DeskStandClockSize?
     }
 }
