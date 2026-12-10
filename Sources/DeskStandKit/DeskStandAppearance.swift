@@ -14,6 +14,16 @@ public enum DeskStandTone: String, Codable, CaseIterable, Hashable, Sendable {
     }
 }
 
+/// Size preset for the pinned clock block on a StandBy console.
+public enum DeskStandClockSize: String, Codable, CaseIterable, Hashable, Sendable {
+    /// Compact single-line header clock maximizing space for two side widgets.
+    case compact
+    /// Balanced two-line clock with date and two side widgets.
+    case standard
+    /// Monumental StandBy clock occupying the upper half of the side column above one widget.
+    case large
+}
+
 /// Descriptor for one swipeable page inside `DeskStandStage`.
 public struct DeskStandPage: Identifiable, Hashable, Sendable {
     public let id: String
@@ -74,6 +84,9 @@ public final class DeskStandPreferences {
     public var autoLandscapeEnabled: Bool {
         didSet { save() }
     }
+    public var clockSize: DeskStandClockSize {
+        didSet { save() }
+    }
 
     private let storageKey: String
     private let defaults: UserDefaults?
@@ -87,7 +100,8 @@ public final class DeskStandPreferences {
         defaultDimmed: Bool = false,
         defaultKeepAwake: Bool = true,
         defaultPageID: String = "",
-        defaultAutoLandscape: Bool = true
+        defaultAutoLandscape: Bool = true,
+        defaultClockSize: DeskStandClockSize = .standard
     ) {
         self.storageKey = storageKey
         self.defaults = inMemory ? nil : defaults
@@ -97,6 +111,7 @@ public final class DeskStandPreferences {
         self.keepAwake = defaultKeepAwake
         self.selectedPageID = defaultPageID
         self.autoLandscapeEnabled = defaultAutoLandscape
+        self.clockSize = defaultClockSize
 
         if let data = self.defaults?.data(forKey: storageKey),
            let decoded = try? JSONDecoder().decode(Snapshot.self, from: data) {
@@ -105,6 +120,7 @@ public final class DeskStandPreferences {
             self.keepAwake = decoded.keepAwake
             self.selectedPageID = decoded.selectedPageID
             self.autoLandscapeEnabled = decoded.autoLandscapeEnabled
+            self.clockSize = decoded.clockSize ?? defaultClockSize
         }
         self.isLoading = false
     }
@@ -119,6 +135,7 @@ public final class DeskStandPreferences {
         keepAwake = true
         selectedPageID = defaultPageID
         autoLandscapeEnabled = true
+        clockSize = .standard
     }
 
     private func save() {
@@ -128,7 +145,8 @@ public final class DeskStandPreferences {
             isDimmed: isDimmed,
             keepAwake: keepAwake,
             selectedPageID: selectedPageID,
-            autoLandscapeEnabled: autoLandscapeEnabled
+            autoLandscapeEnabled: autoLandscapeEnabled,
+            clockSize: clockSize
         )
         if let data = try? JSONEncoder().encode(snapshot) {
             defaults.set(data, forKey: storageKey)
@@ -141,5 +159,6 @@ public final class DeskStandPreferences {
         var keepAwake: Bool
         var selectedPageID: String
         var autoLandscapeEnabled: Bool
+        var clockSize: DeskStandClockSize?
     }
 }

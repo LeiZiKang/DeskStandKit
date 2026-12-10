@@ -79,6 +79,7 @@ final class DeskStandKitTests: XCTestCase {
         prefs1.keepAwake = false
         prefs1.selectedPageID = "focus"
         prefs1.autoLandscapeEnabled = false
+        prefs1.clockSize = .large
 
         let prefs2 = DeskStandPreferences(storageKey: "prefs", defaults: defaults, defaultPageID: "console")
         XCTAssertEqual(prefs2.tone, .nightRed)
@@ -86,6 +87,7 @@ final class DeskStandKitTests: XCTestCase {
         XCTAssertFalse(prefs2.keepAwake)
         XCTAssertEqual(prefs2.selectedPageID, "focus")
         XCTAssertFalse(prefs2.autoLandscapeEnabled)
+        XCTAssertEqual(prefs2.clockSize, .large)
 
         prefs2.reset(defaultPageID: "console")
         XCTAssertEqual(prefs2.tone, .oled)
@@ -93,6 +95,7 @@ final class DeskStandKitTests: XCTestCase {
         XCTAssertTrue(prefs2.keepAwake)
         XCTAssertEqual(prefs2.selectedPageID, "console")
         XCTAssertTrue(prefs2.autoLandscapeEnabled)
+        XCTAssertEqual(prefs2.clockSize, .standard)
     }
 
     func testSlotStoreAssignsSwapsPersistsAndEnforcesSizeCompatibility() throws {

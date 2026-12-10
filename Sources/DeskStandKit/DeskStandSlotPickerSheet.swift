@@ -4,6 +4,10 @@ import SwiftUI
 public struct DeskStandPickerCopy: Sendable {
     public var title: String
     public var pinnedBanner: String
+    public var clockSectionTitle: String
+    public var clockCompactLabel: String
+    public var clockStandardLabel: String
+    public var clockLargeLabel: String
     public var heroSectionTitle: String
     public var mediumSectionTitle: String
     public var miniSectionTitle: String
@@ -13,9 +17,13 @@ public struct DeskStandPickerCopy: Sendable {
 
     public init(
         title: String = "Desk Widgets",
-        pinnedBanner: String = "Clock and Status remain pinned. Tap any slot below to swap its widget.",
+        pinnedBanner: String = "Only the clock stays pinned. Choose its block size above, then tap any slot below to swap its widget.",
+        clockSectionTitle: String = "Clock Block (Pinned)",
+        clockCompactLabel: String = "Compact",
+        clockStandardLabel: String = "Standard",
+        clockLargeLabel: String = "Large",
         heroSectionTitle: String = "Hero Panels",
-        mediumSectionTitle: String = "Side Block",
+        mediumSectionTitle: String = "Side Blocks",
         miniSectionTitle: String = "Bottom Rail",
         resetButton: String = "Reset Defaults",
         doneButton: String = "Done",
@@ -23,6 +31,10 @@ public struct DeskStandPickerCopy: Sendable {
     ) {
         self.title = title
         self.pinnedBanner = pinnedBanner
+        self.clockSectionTitle = clockSectionTitle
+        self.clockCompactLabel = clockCompactLabel
+        self.clockStandardLabel = clockStandardLabel
+        self.clockLargeLabel = clockLargeLabel
         self.heroSectionTitle = heroSectionTitle
         self.mediumSectionTitle = mediumSectionTitle
         self.miniSectionTitle = miniSectionTitle
@@ -34,11 +46,11 @@ public struct DeskStandPickerCopy: Sendable {
     public static let `default` = DeskStandPickerCopy()
 }
 
-/// Reusable dark OLED sheet for customizing fixed-size StandBy desk slots.
-/// Pass `focusedSlotID` to jump straight into picking a widget for one tapped/long-pressed slot,
-/// or `nil` to browse and swap all editable slots.
+/// Reusable dark OLED sheet for customizing fixed-size StandBy desk slots and the pinned clock size.
 public struct DeskStandSlotPickerSheet<Kind: DeskStandWidgetKind>: View {
     private let store: DeskStandSlotStore<Kind>
+    private let preferences: DeskStandPreferences?
+    private let hiddenSlotIDs: (DeskStandClockSize) -> Set<String>
     private let accent: Color
     private let copy: DeskStandPickerCopy
     private let initialSlotID: String?
@@ -48,12 +60,16 @@ public struct DeskStandSlotPickerSheet<Kind: DeskStandWidgetKind>: View {
 
     public init(
         store: DeskStandSlotStore<Kind>,
+        preferences: DeskStandPreferences? = nil,
+        hiddenSlotIDs: @escaping (DeskStandClockSize) -> Set<String> = { _ in [] },
         accent: Color = .blue,
         copy: DeskStandPickerCopy = .default,
         focusedSlotID: String? = nil,
         onDone: @escaping () -> Void
     ) {
         self.store = store
+        self.preferences = preferences
+        self.hiddenSlotIDs = hiddenSlotIDs
         self.accent = accent
         self.copy = copy
         self.initialSlotID = focusedSlotID
@@ -98,28 +114,84 @@ public struct DeskStandSlotPickerSheet<Kind: DeskStandWidgetKind>: View {
         activeSlotID.flatMap { store.slot(id: $0) }
     }
 
-    private var allSlotsList: some View {
-        List {
-            Section {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "pin.fill")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(accent)
-                        .padding(.top, 2)
-                    Text(copy.pinnedBanner)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+    private func clockSizeSelector(_ preferences: DeskStandPreferences) -> some View {
+        let items: [(DeskStandClockSize, String)] = [
+            (.compact, copy.clockCompactLabel),
+            (.standard, copy.clockStandardLabel),
+            (.large, copy.clockLargeLabel)
+        ]
+        return HStack(spacing: 4) {
+            ForEach(items, id: \.0) { size, label in
+                let selected = preferences.clockSize == size
+                Button {
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                        preferences.clockSize = size
+                    }
+                } label: {
+                    Text(label)
+                        .font(.subheadline.weight(selected ? .semibold : .medium))
+                        .foregroundStyle(selected ? .white : .secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
+                        .background(
+                            selected ? accent.opacity(0.32) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(selected ? accent.opacity(0.65) : Color.clear, lineWidth: 1)
+                        )
                 }
-                .padding(.vertical, 2)
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+    }
+
+    private var allSlotsList: some View {
+        let hidden = preferences.map { hiddenSlotIDs($0.clockSize) } ?? []
+
+        return List {
+            if let preferences {
+                Section {
+                    clockSizeSelector(preferences)
+
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "pin.fill")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(accent)
+                            .padding(.top, 2)
+                        Text(copy.pinnedBanner)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text(copy.clockSectionTitle)
+                }
+            } else {
+                Section {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "pin.fill")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(accent)
+                            .padding(.top, 2)
+                        Text(copy.pinnedBanner)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 2)
+                }
             }
 
-            slotSection(size: .medium, title: copy.mediumSectionTitle)
-            slotSection(size: .hero, title: copy.heroSectionTitle)
-            slotSection(size: .mini, title: copy.miniSectionTitle)
+            slotSection(size: .medium, title: copy.mediumSectionTitle, hidden: hidden)
+            slotSection(size: .hero, title: copy.heroSectionTitle, hidden: hidden)
+            slotSection(size: .mini, title: copy.miniSectionTitle, hidden: hidden)
 
             Section {
                 Button(role: .destructive) {
                     store.resetToDefaults()
+                    preferences?.clockSize = .standard
                 } label: {
                     Label(copy.resetButton, systemImage: "arrow.counterclockwise")
                 }
@@ -128,8 +200,8 @@ public struct DeskStandSlotPickerSheet<Kind: DeskStandWidgetKind>: View {
     }
 
     @ViewBuilder
-    private func slotSection(size: DeskStandSlotSize, title: String) -> some View {
-        let matching = store.slots.filter { $0.size == size }
+    private func slotSection(size: DeskStandSlotSize, title: String, hidden: Set<String>) -> some View {
+        let matching = store.slots.filter { $0.size == size && !hidden.contains($0.id) }
         if !matching.isEmpty {
             Section(title) {
                 ForEach(matching) { slot in
