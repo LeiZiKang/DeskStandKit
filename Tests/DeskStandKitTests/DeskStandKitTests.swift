@@ -94,4 +94,48 @@ final class DeskStandKitTests: XCTestCase {
         XCTAssertEqual(prefs2.selectedPageID, "console")
         XCTAssertTrue(prefs2.autoLandscapeEnabled)
     }
+
+    func testSlotStoreAssignsSwapsPersistsAndEnforcesSizeCompatibility() throws {
+        enum SampleWidget: String, DeskStandWidgetKind {
+            case hrv, rhr, caffeine, sleep, hr
+        }
+
+        let slots: [DeskStandSlotSpec<SampleWidget>] = [
+            .init(id: "leftMedium", title: "Side", size: .medium, defaultWidget: .caffeine),
+            .init(id: "hero1", title: "Hero 1", size: .hero, defaultWidget: .hrv),
+            .init(id: "hero2", title: "Hero 2", size: .hero, defaultWidget: .rhr),
+            .init(id: "mini1", title: "Mini 1", size: .mini, defaultWidget: .hr)
+        ]
+        let descriptors: [DeskStandWidgetDescriptor<SampleWidget>] = [
+            .init(kind: .hrv, title: "HRV", summary: "HRV", symbol: "waveform", tint: .teal),
+            .init(kind: .rhr, title: "RHR", summary: "RHR", symbol: "heart", tint: .red),
+            .init(kind: .caffeine, title: "Caffeine", summary: "Caffeine", symbol: "cup.and.saucer", tint: .brown, supportedSizes: [.medium, .hero]),
+            .init(kind: .sleep, title: "Sleep", summary: "Sleep", symbol: "bed.double", tint: .indigo),
+            .init(kind: .hr, title: "HR", summary: "HR", symbol: "heart.fill", tint: .pink)
+        ]
+
+        let suite = "test.deskstand.slots.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let store1 = DeskStandSlotStore(slots: slots, descriptors: descriptors, storageKey: "slots", defaults: defaults)
+
+        // Swapping hero1 with hero2's existing widget swaps them cleanly without duplicating.
+        store1.assign(.rhr, to: "hero1")
+        XCTAssertEqual(store1.widget(for: "hero1"), .rhr)
+        XCTAssertEqual(store1.widget(for: "hero2"), .hrv)
+
+        // Assigning an incompatible size (.caffeine does not support .mini) is ignored safely.
+        store1.assign(.caffeine, to: "mini1")
+        XCTAssertEqual(store1.widget(for: "mini1"), .hr)
+
+        // Assigning .sleep to leftMedium persists cleanly across reloads.
+        store1.assign(.sleep, to: "leftMedium")
+        let store2 = DeskStandSlotStore(slots: slots, descriptors: descriptors, storageKey: "slots", defaults: defaults)
+        XCTAssertEqual(store2.widget(for: "leftMedium"), .sleep)
+        XCTAssertEqual(store2.widget(for: "hero1"), .rhr)
+        XCTAssertEqual(store2.widget(for: "hero2"), .hrv)
+
+        store2.resetToDefaults()
+        XCTAssertEqual(store2.widget(for: "leftMedium"), .caffeine)
+        XCTAssertEqual(store2.widget(for: "hero1"), .hrv)
+    }
 }
