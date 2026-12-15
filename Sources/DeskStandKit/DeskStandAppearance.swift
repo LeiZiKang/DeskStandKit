@@ -30,7 +30,10 @@ public struct DeskStandPage: Identifiable, Hashable, Sendable {
     public let title: String
     public let symbol: String
 
-    public init(id: String, title: String, symbol: String) {
+    public let isConsole: Bool
+
+    public init(id: String, title: String, symbol: String, isConsole: Bool = false) {
+        self.isConsole = isConsole
         self.id = id
         self.title = title
         self.symbol = symbol
@@ -39,10 +42,19 @@ public struct DeskStandPage: Identifiable, Hashable, Sendable {
 
 /// Live presentation context passed by `DeskStandContainer` into its desk view.
 public struct DeskStandContext: Sendable {
-    /// `true` when the user opened Desk Mode explicitly (e.g. from a menu); `false` when triggered by rotation.
+    /// `true` when the user opened Desk Mode explicitly (e.g. from a menu); `false` when triggered by rotation or fold.
     public let isManual: Bool
     /// `true` when the container viewport is currently landscape.
     public let isLandscape: Bool
+    /// Resolved physical StandBy posture (`.slabLandscape`, `.duoTent`, `.duoTabletop`, or `.inactive` when manual portrait).
+    public let posture: DeskStandPosture
+    /// Active hinge fold-crease division when a foldable device is half-folded, or `nil`.
+    public let foldDivision: DeskStandFoldDivision?
+    /// Extra edge insets needed to keep cards/handles clear of corner hardware occlusions
+    /// (such as iPhone Duo's outer-cover camera punch-hole via `reservedRegions(kind: .occlusion)`).
+    public let occlusionInsets: EdgeInsets
+    /// System safe-area insets captured by `DeskStandContainer` before entering the full-bleed stage.
+    public let safeAreaInsets: EdgeInsets
     /// Current container viewport size in points.
     public let containerSize: CGSize
     private let onExit: @MainActor @Sendable () -> Void
@@ -50,11 +62,19 @@ public struct DeskStandContext: Sendable {
     public init(
         isManual: Bool,
         isLandscape: Bool,
+        posture: DeskStandPosture = .slabLandscape,
+        foldDivision: DeskStandFoldDivision? = nil,
+        occlusionInsets: EdgeInsets = EdgeInsets(),
+        safeAreaInsets: EdgeInsets = EdgeInsets(),
         containerSize: CGSize,
         onExit: @escaping @MainActor @Sendable () -> Void = {}
     ) {
         self.isManual = isManual
         self.isLandscape = isLandscape
+        self.posture = posture
+        self.foldDivision = foldDivision
+        self.occlusionInsets = occlusionInsets
+        self.safeAreaInsets = safeAreaInsets
         self.containerSize = containerSize
         self.onExit = onExit
     }
@@ -62,6 +82,20 @@ public struct DeskStandContext: Sendable {
     @MainActor
     public func exit() {
         onExit()
+    }
+}
+
+public enum DeskStandAutoTriggerPolicy: String, Codable, CaseIterable, Hashable, Sendable {
+    case chargingOnly
+    case stationaryStand
+    case manualOnly
+
+    func allowsAutoOpen(isCharging: Bool, hasAccelerometer: Bool) -> Bool {
+        switch self {
+        case .chargingOnly: isCharging || !hasAccelerometer
+        case .stationaryStand: true
+        case .manualOnly: false
+        }
     }
 }
 
@@ -81,11 +115,22 @@ public final class DeskStandPreferences {
     public var selectedPageID: String {
         didSet { save() }
     }
-    public var autoLandscapeEnabled: Bool {
+    public var autoTriggerPolicy: DeskStandAutoTriggerPolicy {
         didSet { save() }
+    }
+    public var autoLandscapeEnabled: Bool {
+        get { autoTriggerPolicy != .manualOnly }
+        set {
+            guard newValue != autoLandscapeEnabled else { return }
+            autoTriggerPolicy = newValue ? .chargingOnly : .manualOnly
+        }
     }
     /// Allows Desk Mode to detect physical landscape via accelerometer and rotate even when Portrait Lock is on.
     public var bypassPortraitLock: Bool {
+        didSet { save() }
+    }
+    /// Automatically activates Desk StandBy when iPhone Duo rests half-folded in Tent (inverted-V) or Tabletop (L-shape) posture.
+    public var duoHalfFoldStandByEnabled: Bool {
         didSet { save() }
     }
     public var clockSize: DeskStandClockSize {
@@ -106,6 +151,7 @@ public final class DeskStandPreferences {
         defaultPageID: String = "",
         defaultAutoLandscape: Bool = true,
         defaultBypassPortraitLock: Bool = true,
+        defaultDuoHalfFoldStandBy: Bool = true,
         defaultClockSize: DeskStandClockSize = .standard
     ) {
         self.storageKey = storageKey
@@ -115,8 +161,9 @@ public final class DeskStandPreferences {
         self.isDimmed = defaultDimmed
         self.keepAwake = defaultKeepAwake
         self.selectedPageID = defaultPageID
-        self.autoLandscapeEnabled = defaultAutoLandscape
+        self.autoTriggerPolicy = defaultAutoLandscape ? .chargingOnly : .manualOnly
         self.bypassPortraitLock = defaultBypassPortraitLock
+        self.duoHalfFoldStandByEnabled = defaultDuoHalfFoldStandBy
         self.clockSize = defaultClockSize
 
         if let data = self.defaults?.data(forKey: storageKey),
@@ -125,8 +172,10 @@ public final class DeskStandPreferences {
             self.isDimmed = decoded.isDimmed
             self.keepAwake = decoded.keepAwake
             self.selectedPageID = decoded.selectedPageID
-            self.autoLandscapeEnabled = decoded.autoLandscapeEnabled
+            self.autoTriggerPolicy = decoded.autoTriggerPolicy
+                ?? (decoded.autoLandscapeEnabled == false ? .manualOnly : .chargingOnly)
             self.bypassPortraitLock = decoded.bypassPortraitLock ?? defaultBypassPortraitLock
+            self.duoHalfFoldStandByEnabled = decoded.duoHalfFoldStandByEnabled ?? defaultDuoHalfFoldStandBy
             self.clockSize = decoded.clockSize ?? defaultClockSize
         }
         self.isLoading = false
@@ -141,8 +190,9 @@ public final class DeskStandPreferences {
         isDimmed = false
         keepAwake = true
         selectedPageID = defaultPageID
-        autoLandscapeEnabled = true
+        autoTriggerPolicy = .chargingOnly
         bypassPortraitLock = true
+        duoHalfFoldStandByEnabled = true
         clockSize = .standard
     }
 
@@ -154,7 +204,9 @@ public final class DeskStandPreferences {
             keepAwake: keepAwake,
             selectedPageID: selectedPageID,
             autoLandscapeEnabled: autoLandscapeEnabled,
+            autoTriggerPolicy: autoTriggerPolicy,
             bypassPortraitLock: bypassPortraitLock,
+            duoHalfFoldStandByEnabled: duoHalfFoldStandByEnabled,
             clockSize: clockSize
         )
         if let data = try? JSONEncoder().encode(snapshot) {
@@ -167,8 +219,10 @@ public final class DeskStandPreferences {
         var isDimmed: Bool
         var keepAwake: Bool
         var selectedPageID: String
-        var autoLandscapeEnabled: Bool
+        var autoLandscapeEnabled: Bool?
+        var autoTriggerPolicy: DeskStandAutoTriggerPolicy?
         var bypassPortraitLock: Bool?
+        var duoHalfFoldStandByEnabled: Bool?
         var clockSize: DeskStandClockSize?
     }
 }

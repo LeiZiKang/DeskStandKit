@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" role="img" aria-label="DeskStandKit — OLED StandBy &amp; iPhone Duo Foldable Engine for SwiftUI">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#07090d"/>
+      <stop offset="55%" stop-color="#0d111a"/>
+      <stop offset="100%" stop-color="#080b10"/>
+    </linearGradient>
+    <radialGradient id="glowCyan" cx="22%" cy="24%" r="48%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowAmber" cx="80%" cy="74%" r="42%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cardGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#141a26"/>
+      <stop offset="100%" stop-color="#0c1018"/>
+    </linearGradient>
+    <linearGradient id="redCard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#220909"/>
+      <stop offset="100%" stop-color="#110404"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="520" rx="28" fill="url(#bg)"/>
+  <rect width="1200" height="520" rx="28" fill="url(#glowCyan)"/>
+  <rect width="1200" height="520" rx="28" fill="url(#glowAmber)"/>
+  <rect x="1" y="1" width="1198" height="518" rx="27" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1.5"/>
+
+  <!-- Header Badge -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif">
+    <rect x="44" y="34" width="212" height="28" rx="14" fill="#38bdf8" fill-opacity="0.12" stroke="#38bdf8" stroke-opacity="0.32"/>
+    <text x="150" y="53" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="700" letter-spacing="0.6">SWIFT 6.2 · ZERO DEPENDENCIES</text>
+    <text x="274" y="53" fill="#94a3b8" font-size="13" font-weight="500">iOS 26+ · iPhone Duo Foldable APIs (iOS 27.1+)</text>
+  </g>
+
+  <!-- Panel 1: Slab iPhone Landscape StandBy -->
+  <g transform="translate(44, 86)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif">
+    <text x="0" y="0" fill="#cbd5e1" font-size="13" font-weight="700">1. Slab iPhone · Landscape StandBy + Portrait-Lock Bypass</text>
+    <rect x="0" y="14" width="530" height="264" rx="34" fill="#000000" stroke="#334155" stroke-width="2.5"/>
+    <!-- Dynamic Island pill on left -->
+    <rect x="12" y="100" width="14" height="90" rx="7" fill="#0b0f17" stroke="#1e293b" stroke-width="1"/>
+    <!-- Cards inside -->
+    <rect x="40" y="30" width="222" height="106" rx="18" fill="url(#cardGrad)" stroke="#38bdf8" stroke-opacity="0.24"/>
+    <text x="60" y="96" fill="#f8fafc" font-size="56" font-weight="300" letter-spacing="-1">09:41</text>
+    <text x="62" y="121" fill="#94a3b8" font-size="12" font-weight="500">Tuesday, Dec 15</text>
+
+    <rect x="274" y="30" width="210" height="106" rx="18" fill="url(#cardGrad)" stroke="#34d399" stroke-opacity="0.28"/>
+    <text x="292" y="54" fill="#34d399" font-size="12" font-weight="700">SIGNAL</text>
+    <text x="292" y="92" fill="#f8fafc" font-size="34" font-weight="700">68 <tspan font-size="14" fill="#94a3b8">ms</tspan></text>
+    <polyline points="292,120 326,112 362,118 398,104 434,110 468,98" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <rect x="40" y="148" width="222" height="104" rx="18" fill="url(#cardGrad)" stroke="#f59e0b" stroke-opacity="0.28"/>
+    <text x="58" y="176" fill="#fbbf24" font-size="22" font-weight="700">~132 <tspan font-size="12">mg</tspan></text>
+    <path d="M 58 232 L 106 232 L 122 192 Q 160 206 244 228" fill="none" stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="122" cy="192" r="4" fill="#fbbf24"/>
+
+    <rect x="274" y="148" width="210" height="104" rx="18" fill="url(#cardGrad)" stroke="#fb7185" stroke-opacity="0.26"/>
+    <text x="292" y="172" fill="#fb7185" font-size="12" font-weight="700">RESTING</text>
+    <text x="292" y="210" fill="#f8fafc" font-size="34" font-weight="700">54 <tspan font-size="14" fill="#94a3b8">bpm</tspan></text>
+    <polyline points="292,238 332,232 372,236 412,226 468,233" fill="none" stroke="#fb7185" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Exit button -->
+    <circle cx="506" cy="46" r="12" fill="#ffffff" fill-opacity="0.14"/>
+    <text x="506" y="50" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="700">×</text>
+    <!-- Drift indicator -->
+    <circle cx="48" cy="264" r="3.5" fill="#22c55e"/>
+    <text x="58" y="268" fill="#64748b" font-size="11">Burn-In Pixel Drift ±4 pt · 30s Cadence</text>
+  </g>
+
+  <!-- Panel 2: iPhone Duo Flat-Hinge-On-Top Cover / Tent -->
+  <g transform="translate(604, 86)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif">
+    <text x="0" y="0" fill="#cbd5e1" font-size="13" font-weight="700">2. iPhone Duo · Flat-Hinge-Up (.landscapeLeft) + .occlusion</text>
+    <!-- Flat hinge at top, rounded corners at bottom -->
+    <path d="M 8 14 L 258 14 Q 266 14 266 22 L 266 238 Q 266 278 226 278 L 40 278 Q 0 278 0 238 L 0 22 Q 0 14 8 14 Z"
+          fill="#000000" stroke="#334155" stroke-width="2.5"/>
+    <!-- Hinge accent along top -->
+    <line x1="22" y1="15" x2="244" y2="15" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/>
+    <text x="133" y="34" text-anchor="middle" fill="#7dd3fc" font-size="10" font-weight="700" letter-spacing="0.8">FLAT HINGE TOP · TENT ∧</text>
+    <text x="133" y="136" text-anchor="middle" fill="#f8fafc" font-size="60" font-weight="700" letter-spacing="-1">09:41</text>
+    <rect x="64" y="156" width="138" height="28" rx="14" fill="#34d399" fill-opacity="0.16"/>
+    <text x="133" y="174" text-anchor="middle" fill="#34d399" font-size="12" font-weight="700">UIHinge .partiallyOpen</text>
+    <!-- Camera punch-hole in bottom-right with dashed avoidance ring -->
+    <circle cx="242" cy="252" r="10" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3 2"/>
+    <circle cx="242" cy="252" r="5" fill="#1e293b"/>
+    <text x="133" y="254" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="600">reservedRegions(.occlusion) cleared →</text>
+  </g>
+
+  <!-- Panel 3: iPhone Duo Tabletop L-Shape Split -->
+  <g transform="translate(894, 86)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif">
+    <text x="0" y="0" fill="#cbd5e1" font-size="13" font-weight="700">3. iPhone Duo · Tabletop L Split</text>
+    <rect x="0" y="14" width="262" height="264" rx="28" fill="#000000" stroke="#334155" stroke-width="2.5"/>
+    <!-- Upper OLED Display -->
+    <rect x="14" y="28" width="234" height="104" rx="16" fill="url(#cardGrad)" stroke="#38bdf8" stroke-opacity="0.22"/>
+    <text x="131" y="52" text-anchor="middle" fill="#7dd3fc" font-size="10.5" font-weight="700">UPPER DISPLAY</text>
+    <text x="131" y="102" text-anchor="middle" fill="#f8fafc" font-size="44" font-weight="700">09:41</text>
+    <!-- Horizontal Fold Crease (.division) -->
+    <rect x="10" y="140" width="242" height="14" rx="4" fill="#38bdf8" fill-opacity="0.14" stroke="#38bdf8" stroke-opacity="0.4" stroke-dasharray="4 3"/>
+    <text x="131" y="151" text-anchor="middle" fill="#7dd3fc" font-size="9.5" font-weight="700">.division CREASE</text>
+    <!-- Lower Flat Anti-Glare Deck -->
+    <rect x="14" y="162" width="234" height="102" rx="16" fill="url(#redCard)" stroke="#ef4444" stroke-opacity="0.32"/>
+    <text x="131" y="188" text-anchor="middle" fill="#fca5a5" font-size="11" font-weight="700">LOWER DECK · NIGHT RED</text>
+    <rect x="34" y="206" width="88" height="34" rx="17" fill="#ef4444" fill-opacity="0.18"/>
+    <text x="78" y="227" text-anchor="middle" fill="#fecaca" font-size="11.5" font-weight="700">Dim Deck</text>
+    <rect x="136" y="206" width="92" height="34" rx="17" fill="#ef4444" fill-opacity="0.18"/>
+    <text x="182" y="227" text-anchor="middle" fill="#fecaca" font-size="11.5" font-weight="700">Quick Action</text>
+  </g>
+
+  <!-- Bottom Feature Strip -->
+  <g transform="translate(44, 408)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif">
+    <rect x="0" y="0" width="1112" height="74" rx="18" fill="#ffffff" fill-opacity="0.03" stroke="#ffffff" stroke-opacity="0.08"/>
+    <text x="28" y="30" fill="#f8fafc" font-size="14" font-weight="700">DeskStandContainer</text>
+    <text x="28" y="52" fill="#94a3b8" font-size="12">Dual-side .landscape · Portrait Lock bypass</text>
+
+    <text x="320" y="30" fill="#f8fafc" font-size="14" font-weight="700">DeskStandFoldGeometry</text>
+    <text x="320" y="52" fill="#94a3b8" font-size="12">UIHingeInteraction · .division · .occlusion</text>
+
+    <text x="626" y="30" fill="#f8fafc" font-size="14" font-weight="700">DeskStandStage + HUD</text>
+    <text x="626" y="52" fill="#94a3b8" font-size="12">Clipped paging · Night Red · Burn-in drift</text>
+
+    <text x="904" y="30" fill="#f8fafc" font-size="14" font-weight="700">Zero Dependencies</text>
+    <text x="904" y="52" fill="#94a3b8" font-size="12">Swift 6.2 · 17 unit tests · MIT</text>
+  </g>
+</svg>

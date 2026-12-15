@@ -1,5 +1,12 @@
 .DS_Store
 /.build
+/.swiftpm
+/Packages
 xcuserdata/
 DerivedData/
-.swiftpm/
+.agent-memory/
+.claude/
+idea.md
+ROADMAP*
+PLAN*
+notes/

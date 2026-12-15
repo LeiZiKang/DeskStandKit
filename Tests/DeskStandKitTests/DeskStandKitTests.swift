@@ -1,4 +1,8 @@
 import XCTest
+import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 @testable import DeskStandKit
 
 @MainActor
@@ -33,6 +37,8 @@ final class DeskStandKitTests: XCTestCase {
         XCTAssertTrue(gate.shouldAutoActivate(size: CGSize(width: 844, height: 390), isSuspended: false, autoLandscapeEnabled: true))
         XCTAssertFalse(gate.shouldAutoActivate(size: CGSize(width: 844, height: 390), isSuspended: true, autoLandscapeEnabled: true))
         XCTAssertFalse(gate.shouldAutoActivate(size: CGSize(width: 844, height: 390), isSuspended: false, autoLandscapeEnabled: false))
+        // Unfolded iPhone Duo (regular width & regular height) must not auto-hijack into Desk Mode.
+        XCTAssertFalse(gate.shouldAutoActivate(size: CGSize(width: 890, height: 626), isSuspended: false, autoLandscapeEnabled: true, isRegularCanvas: true))
     }
 
     func testCeremonyPhasesProgressAndBlurClearsOnReveal() {
@@ -98,120 +104,281 @@ final class DeskStandKitTests: XCTestCase {
         XCTAssertEqual(prefs2.clockSize, .standard)
     }
 
-    func testSlotStoreAssignsSwapsPersistsAndEnforcesSizeCompatibility() throws {
-        enum SampleWidget: String, DeskStandWidgetKind {
-            case hrv, rhr, caffeine, sleep, hr
-        }
 
-        let slots: [DeskStandSlotSpec<SampleWidget>] = [
-            .init(id: "leftMedium", title: "Side", size: .medium, defaultWidget: .caffeine),
-            .init(id: "hero1", title: "Hero 1", size: .hero, defaultWidget: .hrv),
-            .init(id: "hero2", title: "Hero 2", size: .hero, defaultWidget: .rhr),
-            .init(id: "mini1", title: "Mini 1", size: .mini, defaultWidget: .hr)
-        ]
-        let descriptors: [DeskStandWidgetDescriptor<SampleWidget>] = [
-            .init(kind: .hrv, title: "HRV", summary: "HRV", symbol: "waveform", tint: .teal),
-            .init(kind: .rhr, title: "RHR", summary: "RHR", symbol: "heart", tint: .red),
-            .init(kind: .caffeine, title: "Caffeine", summary: "Caffeine", symbol: "cup.and.saucer", tint: .brown, supportedSizes: [.medium, .hero]),
-            .init(kind: .sleep, title: "Sleep", summary: "Sleep", symbol: "bed.double", tint: .indigo),
-            .init(kind: .hr, title: "HR", summary: "HR", symbol: "heart.fill", tint: .pink)
-        ]
-
-        let suite = "test.deskstand.slots.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        let store1 = DeskStandSlotStore(slots: slots, descriptors: descriptors, storageKey: "slots", defaults: defaults)
-
-        // Swapping hero1 with hero2's existing widget swaps them cleanly without duplicating.
-        store1.assign(.rhr, to: "hero1")
-        XCTAssertEqual(store1.widget(for: "hero1"), .rhr)
-        XCTAssertEqual(store1.widget(for: "hero2"), .hrv)
-
-        // Assigning an incompatible size (.caffeine does not support .mini) is ignored safely.
-        store1.assign(.caffeine, to: "mini1")
-        XCTAssertEqual(store1.widget(for: "mini1"), .hr)
-
-        // Assigning .sleep to leftMedium persists cleanly across reloads.
-        store1.assign(.sleep, to: "leftMedium")
-        let store2 = DeskStandSlotStore(slots: slots, descriptors: descriptors, storageKey: "slots", defaults: defaults)
-        XCTAssertEqual(store2.widget(for: "leftMedium"), .sleep)
-        XCTAssertEqual(store2.widget(for: "hero1"), .rhr)
-        XCTAssertEqual(store2.widget(for: "hero2"), .hrv)
-
-        store2.resetToDefaults()
-        XCTAssertEqual(store2.widget(for: "leftMedium"), .caffeine)
-        XCTAssertEqual(store2.widget(for: "hero1"), .hrv)
-    }
-
-    func testCrossSizeSwapAndDragSessionLifecycle() {
-        enum SampleWidget: String, DeskStandWidgetKind {
-            case hrv, caffeine, hr
-        }
-        let slots: [DeskStandSlotSpec<SampleWidget>] = [
-            .init(id: "left", title: "Side", size: .medium, defaultWidget: .caffeine),
-            .init(id: "hero1", title: "Hero 1", size: .hero, defaultWidget: .hrv),
-            .init(id: "mini1", title: "Mini 1", size: .mini, defaultWidget: .hr)
-        ]
-        let descriptors: [DeskStandWidgetDescriptor<SampleWidget>] = [
-            .init(kind: .hrv, title: "HRV", summary: "HRV", symbol: "waveform", tint: .teal),
-            .init(kind: .caffeine, title: "Caffeine", summary: "Caffeine", symbol: "cup.and.saucer", tint: .brown, supportedSizes: [.medium, .hero]),
-            .init(kind: .hr, title: "HR", summary: "HR", symbol: "heart.fill", tint: .pink)
-        ]
-        let store = DeskStandSlotStore(slots: slots, descriptors: descriptors, inMemory: true)
-
-        XCTAssertTrue(store.canSwap("left", with: "hero1"))
-        // .caffeine does not support .mini, so swapping left <-> mini1 is blocked.
-        XCTAssertFalse(store.canSwap("left", with: "mini1"))
-
-        let session = DeskStandSlotDragSession()
-        session.updateFrame(CGRect(x: 0, y: 0, width: 220, height: 110), for: "left")
-        session.updateFrame(CGRect(x: 240, y: 0, width: 260, height: 220), for: "hero1")
-        session.updateFrame(CGRect(x: 240, y: 230, width: 120, height: 80), for: "mini1")
-
-        session.beginDrag(slotID: "left", fingerInStage: CGPoint(x: 100, y: 50))
-        XCTAssertEqual(session.draggedSlotID, "left")
-
-        // Hovering incompatible mini1 does not highlight.
-        session.updateDrag(slotID: "left", fingerInStage: CGPoint(x: 280, y: 260)) { s, t in
-            store.canSwap(s, with: t)
-        }
-        XCTAssertNil(session.hoveredSlotID)
-
-        // Hovering compatible hero1 highlights and swaps on release.
-        session.updateDrag(slotID: "left", fingerInStage: CGPoint(x: 320, y: 100)) { s, t in
-            store.canSwap(s, with: t)
-        }
-        XCTAssertEqual(session.hoveredSlotID, "hero1")
-
-        session.endDrag(slotID: "left") { s, t in
-            store.swapSlots(s, t)
-        }
-        XCTAssertNil(session.draggedSlotID)
-        XCTAssertNil(session.hoveredSlotID)
-        XCTAssertEqual(store.widget(for: "left"), .hrv)
-        XCTAssertEqual(store.widget(for: "hero1"), .caffeine)
-    }
-
-    func testMotionClassifierRequiresHoldDurationAndIgnoresFlatTable() {
-        var classifier = DeskStandMotionClassifier(holdDuration: 0.65)
-        let t0 = Date(timeIntervalSince1970: 1_765_000_000)
-
-        // Flat on desk (z = -0.95) is ignored as ambiguous.
-        XCTAssertEqual(classifier.classify(x: 0.2, y: 0.1, z: -0.95), .ambiguous)
-
-        // First landscape sample starts timer, does not settle yet.
-        XCTAssertNil(classifier.ingest(x: -0.92, y: -0.1, z: -0.2, at: t0))
-        XCTAssertNil(classifier.ingest(x: -0.91, y: -0.1, z: -0.2, at: t0.addingTimeInterval(0.40)))
-        // Holding >= 0.65s settles to landscapeLeft.
+    func testPhysicalLandscapeMapsToOppositeInterfaceSide() {
+        let classifier = DeskStandMotionClassifier()
+        let portRight = classifier.classify(x: -0.92, y: 0, z: -0.39)
+        let portLeft = classifier.classify(x: 0.92, y: 0, z: -0.39)
+        XCTAssertEqual(portRight, .landscapeLeft)
+        XCTAssertEqual(portLeft, .landscapeRight)
+        XCTAssertEqual(portRight.interfaceOrientationSide, .landscapeRight)
+        XCTAssertEqual(portLeft.interfaceOrientationSide, .landscapeLeft)
+        XCTAssertNil(DeskStandPhysicalOrientation.portrait.interfaceOrientationSide)
+        XCTAssertNil(DeskStandPhysicalOrientation.ambiguous.interfaceOrientationSide)
+        #if canImport(UIKit)
+        XCTAssertEqual(DeskStandOrientationController.interfaceMask(for: portRight), .landscapeRight)
+        XCTAssertEqual(DeskStandOrientationController.interfaceMask(for: portLeft), .landscapeLeft)
+        // iPhone Duo outer cover defaults to flat-hinge-on-top (.landscapeLeft interface);
+        // standard slab iPhones default to charging-port-right (.landscapeRight interface).
         XCTAssertEqual(
-            classifier.ingest(x: -0.93, y: -0.05, z: -0.15, at: t0.addingTimeInterval(0.70)),
+            DeskStandOrientationController.interfaceMask(
+                for: DeskStandOrientationController.preferredManualLandscape(isOuterCoverScreen: true)
+            ),
             .landscapeLeft
         )
-
-        // Returning upright settles to portrait after holdDuration.
-        XCTAssertNil(classifier.ingest(x: 0.05, y: -0.95, z: -0.2, at: t0.addingTimeInterval(1.0)))
         XCTAssertEqual(
-            classifier.ingest(x: 0.02, y: -0.96, z: -0.18, at: t0.addingTimeInterval(1.75)),
-            .portrait
+            DeskStandOrientationController.interfaceMask(
+                for: DeskStandOrientationController.preferredManualLandscape(isOuterCoverScreen: false)
+            ),
+            .landscapeRight
         )
+        #endif
+    }
+
+    func testOcclusionAvoidanceClearsDuoCameraDotWithoutDoublePaddingSafeArea() {
+        let duoCoverLandscape = CGSize(width: 678, height: 466)
+        // Bottom-right camera punch-hole on Duo outer cover in flat-hinge-on-top landscape.
+        let cameraDot = CGRect(x: 636, y: 424, width: 22, height: 22)
+        let insets = DeskStandOcclusionAvoidance.extraEdgeInsets(
+            for: [cameraDot],
+            in: duoCoverLandscape,
+            safeArea: SwiftUI.EdgeInsets()
+        )
+        XCTAssertEqual(insets.trailing, 44, accuracy: 0.5)
+        XCTAssertEqual(insets.top, 0)
+        XCTAssertEqual(insets.leading, 0)
+        XCTAssertEqual(insets.bottom, 0)
+
+        // Dynamic Island pill (> 56pt) on a slab iPhone is already handled by safeArea and must add 0 extra padding.
+        let dynamicIsland = CGRect(x: 11, y: 138, width: 37, height: 126)
+        let slabInsets = DeskStandOcclusionAvoidance.extraEdgeInsets(
+            for: [dynamicIsland],
+            in: CGSize(width: 874, height: 402),
+            safeArea: SwiftUI.EdgeInsets(top: 0, leading: 62, bottom: 21, trailing: 62)
+        )
+        XCTAssertEqual(slabInsets.leading, 0)
+        XCTAssertEqual(slabInsets.trailing, 0)
+        XCTAssertEqual(slabInsets.top, 0)
+        XCTAssertEqual(slabInsets.bottom, 0)
+    }
+
+    func testSteadyStandRequiresFullHoldAndCanReturnToPortrait() {
+        var classifier = DeskStandMotionClassifier()
+        let t0 = Date(timeIntervalSince1970: 1_765_000_000)
+        XCTAssertEqual(classifier.holdDuration, 1.45)
+        for step in 0...4 {
+            let time = t0.addingTimeInterval(Double(step) * 0.35)
+            XCTAssertNil(classifier.ingest(x: -0.92, y: 0, z: -0.39, at: time))
+        }
+        XCTAssertEqual(classifier.ingest(x: -0.93, y: 0.01, z: -0.38, at: t0.addingTimeInterval(1.75)), .landscapeLeft)
+        XCTAssertNil(classifier.ingest(x: 0, y: -0.98, z: -0.20, at: t0.addingTimeInterval(2)))
+        XCTAssertEqual(classifier.ingest(x: 0, y: -0.98, z: -0.20, at: t0.addingTimeInterval(3.5)), .portrait)
+    }
+
+    func testBedPitchAndFlatTableNeverSettle() {
+        var classifier = DeskStandMotionClassifier()
+        let t0 = Date(timeIntervalSince1970: 1_765_000_000)
+        for z in [0.28, 0.141, -0.53, -0.95] {
+            let x = (1 - z * z).squareRoot()
+            XCTAssertEqual(classifier.classify(x: x, y: 0, z: z), .ambiguous)
+            XCTAssertNil(classifier.ingest(x: x, y: 0, z: z, at: t0))
+            XCTAssertNil(classifier.ingest(x: x, y: 0, z: z, at: t0.addingTimeInterval(2)))
+        }
+        XCTAssertEqual(classifier.classify(x: 0.99, y: 0, z: 0.14), .landscapeRight)
+        XCTAssertEqual(classifier.classify(x: 0.85, y: 0, z: -0.52), .landscapeRight)
+    }
+
+    func testHandTremorResetsHoldEvenAtNormalGravity() {
+        var classifier = DeskStandMotionClassifier()
+        let t0 = Date(timeIntervalSince1970: 1_765_000_000)
+        for step in 0...10 {
+            let time = t0.addingTimeInterval(Double(step) * 0.35)
+            let y = step.isMultiple(of: 2) ? 0.024 : -0.024
+            XCTAssertNil(classifier.ingest(x: 0.98, y: y, z: -0.2, at: time))
+        }
+        XCTAssertNil(classifier.ingest(x: 0.98, y: 0.024, z: -0.2, at: t0.addingTimeInterval(4.9)))
+        XCTAssertEqual(classifier.ingest(x: 0.98, y: 0.024, z: -0.2, at: t0.addingTimeInterval(5)), .landscapeRight)
+    }
+
+    func testConstantAccelerationOutsideGravityBandCannotSettle() {
+        var classifier = DeskStandMotionClassifier()
+        let t0 = Date(timeIntervalSince1970: 1_765_000_000)
+        for x in [0.92, 1.06] {
+            classifier.reset()
+            XCTAssertNil(classifier.ingest(x: x, y: 0, z: 0, at: t0))
+            XCTAssertNil(classifier.ingest(x: x, y: 0, z: 0, at: t0.addingTimeInterval(2)))
+        }
+    }
+
+    func testTouchAndManualExitSuppressLandscapeUntilEligible() {
+        var state = DeskStandLandscapeState()
+        state.update(.landscapeLeft, coolingDown: true)
+        XCTAssertNil(state.side)
+        state.update(nil, coolingDown: false)
+        XCTAssertNil(state.side)
+        state.update(.landscapeLeft, coolingDown: false)
+        state.update(nil, coolingDown: false)
+        XCTAssertEqual(state.side, .landscapeLeft)
+        state.dismiss()
+        state.update(.landscapeLeft, coolingDown: false)
+        XCTAssertNil(state.side)
+
+        // Temporary monitoring pause (e.g. sheet presentation / backgrounding) must NOT forget explicit dismissal.
+        state.clearSidePreservingDismissal()
+        state.update(.landscapeLeft, coolingDown: false)
+        XCTAssertNil(state.side)
+
+        // Portrait pickup rearms automatic landscape entry.
+        state.update(.portrait, coolingDown: true)
+        state.update(.landscapeRight, coolingDown: false)
+        XCTAssertEqual(state.side, .landscapeRight)
+
+        // Explicit manual launch also clears a prior dismissal latch.
+        state.dismiss()
+        state.resetDismissal()
+        state.update(.landscapeLeft, coolingDown: false)
+        XCTAssertEqual(state.side, .landscapeLeft)
+    }
+
+    func testTiltedPortraitPickupExitsLandscapePromptly() {
+        var classifier = DeskStandMotionClassifier()
+        let t0 = Date(timeIntervalSince1970: 1_765_000_200)
+        // Comfortable ~37° handheld reading tilt (|z| = 0.58 > maxFlatZ 0.52, |g| ~ 0.99) must still classify as portrait.
+        XCTAssertEqual(classifier.classify(x: 0.04, y: -0.80, z: -0.58), .portrait)
+        XCTAssertNil(classifier.ingest(x: 0.04, y: -0.80, z: -0.58, at: t0))
+        XCTAssertEqual(classifier.ingest(x: 0.04, y: -0.80, z: -0.58, at: t0.addingTimeInterval(1.5)), .portrait)
+        // Nearly flat on desk (|z| = 0.96) remains ambiguous.
+        XCTAssertEqual(classifier.classify(x: 0.02, y: -0.25, z: -0.96), .ambiguous)
+    }
+
+    func testTriggerPolicyAndSimulatorFallback() {
+        let prefs = DeskStandPreferences(inMemory: true)
+        XCTAssertEqual(prefs.autoTriggerPolicy, .chargingOnly)
+        XCTAssertFalse(prefs.autoTriggerPolicy.allowsAutoOpen(isCharging: false, hasAccelerometer: true))
+        XCTAssertTrue(prefs.autoTriggerPolicy.allowsAutoOpen(isCharging: true, hasAccelerometer: true))
+        XCTAssertTrue(prefs.autoTriggerPolicy.allowsAutoOpen(isCharging: false, hasAccelerometer: false))
+        prefs.autoTriggerPolicy = .stationaryStand
+        XCTAssertTrue(prefs.autoTriggerPolicy.allowsAutoOpen(isCharging: false, hasAccelerometer: true))
+        prefs.autoLandscapeEnabled = true
+        XCTAssertEqual(prefs.autoTriggerPolicy, .stationaryStand)
+        prefs.autoLandscapeEnabled = false
+        XCTAssertEqual(prefs.autoTriggerPolicy, .manualOnly)
+        XCTAssertFalse(prefs.autoTriggerPolicy.allowsAutoOpen(isCharging: true, hasAccelerometer: true))
+        XCTAssertFalse(prefs.autoTriggerPolicy.allowsAutoOpen(isCharging: false, hasAccelerometer: false))
+        prefs.autoLandscapeEnabled = true
+        XCTAssertEqual(prefs.autoTriggerPolicy, .chargingOnly)
+    }
+
+    func testLegacyTriggerMigrationAndPolicyRoundTrip() throws {
+        let suite = "test.deskstand.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for enabled in [false, true] {
+            let legacy = """
+            {"tone":"nightRed","isDimmed":true,"keepAwake":false,"selectedPageID":"clock",
+             "autoLandscapeEnabled":\(enabled),"bypassPortraitLock":false,"clockSize":"large"}
+            """
+            defaults.set(Data(legacy.utf8), forKey: "prefs")
+            let prefs = DeskStandPreferences(storageKey: "prefs", defaults: defaults)
+            XCTAssertEqual(prefs.autoTriggerPolicy, enabled ? .chargingOnly : .manualOnly)
+            XCTAssertEqual(prefs.autoLandscapeEnabled, enabled)
+            XCTAssertEqual(prefs.tone, .nightRed)
+            XCTAssertFalse(prefs.bypassPortraitLock)
+            XCTAssertEqual(prefs.clockSize, .large)
+            for policy in DeskStandAutoTriggerPolicy.allCases {
+                prefs.autoTriggerPolicy = policy
+                let restored = DeskStandPreferences(storageKey: "prefs", defaults: defaults)
+                XCTAssertEqual(restored.autoTriggerPolicy, policy)
+                let data = try XCTUnwrap(defaults.data(forKey: "prefs"))
+                let snapshot = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+                XCTAssertEqual(snapshot["autoLandscapeEnabled"] as? Bool, policy != .manualOnly)
+            }
+            prefs.reset()
+            XCTAssertEqual(prefs.autoTriggerPolicy, .chargingOnly)
+        }
+    }
+
+    func testDuoPostureClassifierDistinguishesTentTabletopFlatAndJitter() {
+        var classifier = DeskStandDuoPostureClassifier(holdDuration: 0.85, maxRestJitter: 0.08)
+        let t0 = Date(timeIntervalSince1970: 1_765_000_100)
+
+        // 0. Closed or fully open hinge NEVER triggers Tent or Tabletop.
+        XCTAssertEqual(
+            classifier.classify(hingeStatus: .closed, isHorizontalFoldActive: false, isOuterCoverScreen: true, x: -0.93, y: 0.05, z: -0.36),
+            .inactive
+        )
+        XCTAssertEqual(
+            classifier.classify(hingeStatus: .fullyOpen, isHorizontalFoldActive: true, isOuterCoverScreen: false, x: 0.02, y: -0.08, z: -0.99),
+            .inactive
+        )
+
+        // 1. Tent ("扣在桌上" · ∧): partially open hinge + outer cover screen rotated to LANDSCAPE (hinge at top, |x| high, desk angle z).
+        XCTAssertEqual(
+            classifier.classify(hingeStatus: .partiallyOpen, isHorizontalFoldActive: false, isOuterCoverScreen: true, x: -0.93, y: 0.05, z: -0.36),
+            .duoTent
+        )
+        XCTAssertEqual(
+            classifier.classify(hingeStatus: .partiallyOpen, isHorizontalFoldActive: false, isOuterCoverScreen: true, x: 0.90, y: -0.05, z: 0.43),
+            .duoTent
+        )
+
+        // Holding outer cover screen UPRIGHT in portrait (hinge on vertical side, |y| high) is NOT ∧ Tent.
+        XCTAssertEqual(
+            classifier.classify(hingeStatus: .partiallyOpen, isHorizontalFoldActive: false, isOuterCoverScreen: true, x: 0.0, y: -0.94, z: -0.34),
+            .inactive
+        )
+        // Flat on desk (|z| > 0.70) on outer cover screen is NOT Tent.
+        XCTAssertEqual(
+            classifier.classify(hingeStatus: .partiallyOpen, isHorizontalFoldActive: false, isOuterCoverScreen: true, x: 0.05, y: -0.10, z: -0.99),
+            .inactive
+        )
+        // Book mode (partially open inner screen with vertical crease, not horizontal) is NOT StandBy.
+        XCTAssertEqual(
+            classifier.classify(hingeStatus: .partiallyOpen, isHorizontalFoldActive: false, isOuterCoverScreen: false, x: -0.93, y: 0.05, z: -0.36),
+            .inactive
+        )
+
+        // 2. Tabletop ("立在桌上" · L): partially open hinge + horizontal fold crease — works with IMU in flat base OR angled upper lid.
+        XCTAssertEqual(
+            classifier.classify(hingeStatus: .partiallyOpen, isHorizontalFoldActive: true, isOuterCoverScreen: false, x: 0.02, y: -0.08, z: -0.99),
+            .duoTabletop
+        )
+        XCTAssertEqual(
+            classifier.classify(hingeStatus: .partiallyOpen, isHorizontalFoldActive: true, isOuterCoverScreen: false, x: 0.03, y: -0.88, z: -0.47),
+            .duoTabletop
+        )
+
+        // Hand-held shaking / acceleration jitter (|g| = 1.25) is rejected.
+        XCTAssertEqual(
+            classifier.classify(hingeStatus: .partiallyOpen, isHorizontalFoldActive: false, isOuterCoverScreen: true, x: -1.18, y: 0.0, z: -0.42),
+            .inactive
+        )
+
+        // Hold-duration hysteresis prevents transient folds from flashing StandBy.
+        XCTAssertNil(
+            classifier.ingest(hingeStatus: .partiallyOpen, isHorizontalFoldActive: false, isOuterCoverScreen: true, x: -0.93, y: 0.05, z: -0.36, at: t0)
+        )
+        XCTAssertNil(
+            classifier.ingest(hingeStatus: .partiallyOpen, isHorizontalFoldActive: false, isOuterCoverScreen: true, x: -0.93, y: 0.05, z: -0.36, at: t0.addingTimeInterval(0.5))
+        )
+        XCTAssertEqual(
+            classifier.ingest(hingeStatus: .partiallyOpen, isHorizontalFoldActive: false, isOuterCoverScreen: true, x: -0.93, y: 0.05, z: -0.36, at: t0.addingTimeInterval(0.9)),
+            .duoTent
+        )
+    }
+
+    func testPreferencesPersistDuoHalfFoldStandBySetting() throws {
+        let suite = "test.deskstand.duo.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+
+        let prefs1 = DeskStandPreferences(storageKey: "prefs", defaults: defaults, defaultPageID: "console")
+        XCTAssertTrue(prefs1.duoHalfFoldStandByEnabled)
+        prefs1.duoHalfFoldStandByEnabled = false
+
+        let prefs2 = DeskStandPreferences(storageKey: "prefs", defaults: defaults, defaultPageID: "console")
+        XCTAssertFalse(prefs2.duoHalfFoldStandByEnabled)
+
+        prefs2.reset(defaultPageID: "console")
+        XCTAssertTrue(prefs2.duoHalfFoldStandByEnabled)
     }
 }

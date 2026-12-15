@@ -37,11 +37,35 @@ struct DeskStandHUD<ExtraControls: View>: View {
     let onInteract: () -> Void
     @ViewBuilder let extraControls: () -> ExtraControls
 
+    private var isCompactDock: Bool {
+        context.containerSize.width < 720
+    }
+
     var body: some View {
-        HStack(spacing: 6) {
-            if pages.count > 1 {
-                HStack(spacing: 3) {
-                    ForEach(pages) { page in
+        HStack(spacing: isCompactDock ? 3 : 6) {
+            if pages.count > 1 && !context.posture.isDuoHalfFold {
+                HStack(spacing: isCompactDock ? 2 : 3) {
+                    let consoles = pages.filter(\.isConsole)
+                    if let first = consoles.first {
+                        let current = consoles.first { $0.id == selectedPageID }
+                        Menu {
+                            ForEach(consoles) { page in
+                                Button(page.title) {
+                                    selectedPageID = page.id
+                                    onInteract()
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: first.symbol)
+                                if !isCompactDock { Text((current ?? first).title).lineLimit(1) }
+                            }
+                            .font(.caption.bold()).foregroundStyle(.white)
+                            .padding(7).background(accent.opacity(current == nil ? 0 : 0.32), in: Capsule())
+                        }
+                        .accessibilityLabel((current ?? first).title)
+                    }
+                    ForEach(pages.filter { !$0.isConsole }) { page in
                         let selected = page.id == selectedPageID
                         Button {
                             withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
@@ -52,14 +76,14 @@ struct DeskStandHUD<ExtraControls: View>: View {
                             HStack(spacing: 4) {
                                 Image(systemName: page.symbol)
                                     .font(.system(size: 11, weight: .semibold))
-                                if selected && context.isLandscape {
+                                if selected && !isCompactDock {
                                     Text(page.title)
                                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                                         .lineLimit(1)
                                 }
                             }
                             .foregroundStyle(selected ? .white : .white.opacity(0.62))
-                            .padding(.horizontal, (selected && context.isLandscape) ? 10 : 8)
+                            .padding(.horizontal, (selected && !isCompactDock) ? 10 : 7)
                             .padding(.vertical, 6)
                             .background(
                                 selected ? accent.opacity(0.32) : Color.clear,
@@ -110,32 +134,30 @@ struct DeskStandHUD<ExtraControls: View>: View {
                 onInteract()
             }
 
-            if context.isManual {
-                hudDivider
-                Button {
-                    context.exit()
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 11, weight: .bold))
-                        if context.isLandscape {
-                            Text(copy.exitLabel)
-                                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
-                        }
+            hudDivider
+            Button {
+                context.exit()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .bold))
+                    if !isCompactDock {
+                        Text(copy.exitLabel)
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, context.isLandscape ? 10 : 8)
-                    .padding(.vertical, 6)
-                    .background(Color.white.opacity(0.14), in: Capsule())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(copy.exitLabel)
+                .foregroundStyle(.white)
+                .padding(.horizontal, isCompactDock ? 7 : 10)
+                .padding(.vertical, 6)
+                .background(Color.white.opacity(0.14), in: Capsule())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(copy.exitLabel)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
+        .padding(.horizontal, isCompactDock ? 7 : 10)
+        .padding(.vertical, 6)
         .background(.ultraThinMaterial, in: Capsule())
         .background(Color.black.opacity(0.58), in: Capsule())
         .overlay(
@@ -143,6 +165,7 @@ struct DeskStandHUD<ExtraControls: View>: View {
                 .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8)
         )
         .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
+        .frame(maxWidth: max(220, context.containerSize.width - 16))
         .environment(\.colorScheme, .dark)
     }
 
@@ -150,7 +173,7 @@ struct DeskStandHUD<ExtraControls: View>: View {
         Capsule()
             .fill(Color.white.opacity(0.16))
             .frame(width: 1, height: 18)
-            .padding(.horizontal, 2)
+            .padding(.horizontal, isCompactDock ? 1 : 2)
     }
 
     private func hudToggleButton(
@@ -164,7 +187,7 @@ struct DeskStandHUD<ExtraControls: View>: View {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(active ? activeTint : .white.opacity(0.68))
-                .frame(width: 30, height: 28)
+                .frame(width: isCompactDock ? 26 : 30, height: 28)
                 .background(
                     active ? activeTint.opacity(0.20) : Color.clear,
                     in: Circle()
@@ -184,7 +207,9 @@ struct DeskStandPageDots: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            ForEach(pages) { page in
+            let index = pages.firstIndex { $0.id == selectedPageID } ?? 0
+            let start = min(max(0, index - 3), max(0, pages.count - 7))
+            ForEach(pages.dropFirst(start).prefix(7)) { page in
                 let selected = page.id == selectedPageID
                 Capsule()
                     .fill(selected ? accent : Color.white.opacity(0.26))

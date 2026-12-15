@@ -85,9 +85,34 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
         }
         .environment(\.colorScheme, .dark)
         .deskStandSystemChromeHidden()
+        .onAppear {
+            if preferences.selectedPageID != selectedPageID {
+                preferences.selectedPageID = selectedPageID
+            }
+            if context.isManual && !hudVisible && fixedClock == nil {
+                hudVisible = true
+                scheduleHUDHide()
+            }
+        }
+        .onChange(of: pages.map(\.id)) {
+            if !pages.contains(where: { $0.id == selectedPageID }) {
+                selectedPageID = pages.first?.id ?? ""
+            }
+        }
+        .onChange(of: isPagingDisabled) {
+            hudVisible = false
+            pageDotsVisible = false
+        }
         .onChange(of: selectedPageID) { _, newValue in
             preferences.selectedPageID = newValue
             flashPageDots()
+        }
+        .onChange(of: preferences.selectedPageID) { _, newValue in
+            if pages.contains(where: { $0.id == newValue }), selectedPageID != newValue {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                    selectedPageID = newValue
+                }
+            }
         }
         .onDisappear {
             hudHideTask?.cancel()
@@ -123,11 +148,12 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
             }
 
             pagedSurface(now: now)
+                .contentShape(Rectangle())
                 .offset(drift)
                 .modifier(NightRedModifier(active: preferences.tone == .nightRed))
                 .simultaneousGesture(
                     TapGesture().onEnded {
-                        guard !isPagingDisabled else { return }
+                        guard !isPagingDisabled || context.posture.isDuoHalfFold else { return }
                         toggleHUD()
                     }
                 )
@@ -140,12 +166,34 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
                     .transition(.opacity)
             }
 
-            overlayStack
+            if showsExit { overlayStack }
+        }
+        .overlay(alignment: .topTrailing) {
+            if showsExit {
+                Button { context.exit() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(.white.opacity(0.18), in: Circle())
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(copy.exitLabel)
+                .accessibilityIdentifier("deskstand.exit.landscapeCorner")
+                .opacity(hudVisible ? 0.92 : 0.48)
+                .padding(.top, max(12, context.occlusionInsets.top + 8))
+                .padding(.trailing, max(context.safeAreaInsets.trailing, 0) + 4)
+                .offset(drift)
+            }
         }
         .animation(.easeInOut(duration: 0.25), value: preferences.tone)
         .animation(.easeInOut(duration: 0.25), value: preferences.isDimmed)
         .animation(.spring(response: 0.30, dampingFraction: 0.86), value: hudVisible)
     }
+
+    private var showsExit: Bool { !isPagingDisabled || context.posture.isDuoHalfFold }
 
     private var effectiveBackground: Color {
         preferences.tone == .nightRed ? .black : backgroundColor
@@ -154,44 +202,43 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
     @ViewBuilder
     private func pagedSurface(now: Date) -> some View {
         if pages.count <= 1, let only = pages.first {
-            pageContent(only, now)
+            paddedPage(only, now: now)
         } else if isPagingDisabled {
             if let current = pages.first(where: { $0.id == selectedPageID }) ?? pages.first {
-                pageContent(current, now)
+                paddedPage(current, now: now)
             }
         } else {
             #if os(iOS)
             TabView(selection: $selectedPageID) {
                 ForEach(pages) { page in
-                    pageContent(page, now)
+                    paddedPage(page, now: now)
                         .tag(page.id)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
+            .ignoresSafeArea()
+            .clipped()
             #else
             if let current = pages.first(where: { $0.id == selectedPageID }) ?? pages.first {
-                pageContent(current, now)
+                paddedPage(current, now: now)
             }
             #endif
         }
     }
 
+    private func paddedPage(_ page: DeskStandPage, now: Date) -> some View {
+        let safe = context.safeAreaInsets
+        let occ = context.occlusionInsets
+        let trailingGutter: CGFloat = (showsExit && !context.posture.isDuoHalfFold) ? 50 : 0
+        return pageContent(page, now)
+            .padding(.top, occ.top)
+            .padding(.bottom, occ.bottom)
+            .padding(.leading, max(safe.leading, occ.leading))
+            .padding(.trailing, max(safe.trailing + trailingGutter, occ.trailing))
+    }
+
     private var overlayStack: some View {
         VStack(spacing: 8) {
-            if context.isManual && !context.isLandscape {
-                HStack(spacing: 6) {
-                    Image(systemName: "rectangle.landscape.rotate")
-                        .font(.caption.weight(.semibold))
-                    Text(copy.rotateHint)
-                        .font(.caption.weight(.medium))
-                }
-                .foregroundStyle(.white.opacity(0.75))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Color.white.opacity(0.10), in: Capsule())
-                .padding(.top, 10)
-            }
-
             Spacer(minLength: 0)
 
             if hudVisible {
@@ -207,7 +254,7 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
                 )
                 .padding(.bottom, 12)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else if pages.count > 1 && pageDotsVisible {
+            } else if pages.count > 1 && pageDotsVisible && !isPagingDisabled {
                 DeskStandPageDots(
                     pages: pages,
                     selectedPageID: selectedPageID,

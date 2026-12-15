@@ -55,8 +55,11 @@ public struct DeskStandLayoutGate: Equatable, Sendable {
     public func shouldAutoActivate(
         size: CGSize,
         isSuspended: Bool,
-        autoLandscapeEnabled: Bool
+        autoLandscapeEnabled: Bool,
+        isRegularCanvas: Bool = false
     ) -> Bool {
-        autoLandscapeEnabled && !isSuspended && isLandscape(size)
+        // Never hijack unfolded foldable/tablet regular-width regular-height canvases into Desk Mode on rotation.
+        guard !isRegularCanvas else { return false }
+        return autoLandscapeEnabled && !isSuspended && isLandscape(size)
     }
 }
