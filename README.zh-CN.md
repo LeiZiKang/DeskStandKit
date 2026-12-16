@@ -14,8 +14,8 @@
 - **双侧横屏 `.landscape` 与竖屏锁定穿透**：同时支持 `.landscapeLeft` 与 `.landscapeRight`（iPhone Duo 外屏默认平直铰链朝上 `.landscapeLeft`，杜绝倒置 180°），配合 `CoreMotion` 重力迟滞算法，即使系统开了「竖屏方向锁定」，稳放在支架上也能自动进入桌面模式。
 - **纯黑 OLED 舞台（`DeskStandStage`）**：全屏裁切多页横向滑动（零相邻页漏边）、30 秒低功耗刷新、防烧屏像素漂移（`±4 pt`）、低蓝光夜间红屏（Night Red）、暗化遮罩与入场仪式动画。
 - **轻触浮现 HUD（`DeskStandHUD`）**：轻触任意区域唤出翻页胶囊、夜间红屏、变暗、屏幕常亮（`isIdleTimerDisabled`）及 App 自定义快捷按钮，4.5 秒后自动隐退。
-- **误触保护**：被动窗口触摸监听在竖屏滑动、长按期间暂停自动触发，松手后保持 3.5 秒冷却。
-- **纯 Swift 6.2 零依赖**：仅使用 Apple 系统框架（`SwiftUI`、`UIKit`、`CoreMotion`、`Observation`、`Foundation`），支持 iOS 26+ / macOS 26+，附带 17 项核心单元测试。
+- **误触保护**：竖屏滑动、长按期间暂停自动触发，松手后保持 3.5 秒冷却。在配备加速度计的设备上，普通竖屏触摸直接更新运动监测器，不触发容器刷新。
+- **纯 Swift 6.2 零依赖**：仅使用 Apple 系统框架（`SwiftUI`、`UIKit`、`CoreMotion`、`Observation`、`Foundation`），支持 iOS 26+ / macOS 26+。
 
 ## 架构概览
 
@@ -34,7 +34,7 @@ flowchart LR
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/LeiZiKang/DeskStandKit.git", from: "1.0.0")
+    .package(url: "https://github.com/LeiZiKang/DeskStandKit.git", from: "1.1.1")
 ]
 ```
 

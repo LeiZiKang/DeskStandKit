@@ -4,6 +4,14 @@ All notable changes to `DeskStandKit` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [1.1.1] - 2026-12-17
+
+### Fixed
+- Ordinary portrait taps and scrolls on devices with motion sensors now update the motion monitor without invalidating the SwiftUI container. Auto-open stays blocked while a finger is down and for 3.5 seconds after release, even across rotation and folding.
+- Preserve the cooldown when manual presentation interrupts a gesture and restore automatic rotation after a manual Simulator exit.
+
 ## [1.1.0] - 2026-12-17
 
 ### Added

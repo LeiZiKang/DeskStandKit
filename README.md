@@ -14,8 +14,8 @@ English | [简体中文](./README.zh-CN.md) · [Interactive Playground](https://
 - **Dual-side `.landscape` & Portrait-Lock bypass** — unlocks both `.landscapeLeft` and `.landscapeRight` (defaulting iPhone Duo's outer cover to flat-hinge-on-top `.landscapeLeft`) and uses `CoreMotion` gravity hysteresis to enter StandBy on a stationary desk stand even when iOS Portrait Orientation Lock is enabled.
 - **Pure-black OLED stage (`DeskStandStage`)** — full-bleed clipped multi-page `TabView(.page)` with 30-second timeline cadence, deterministic burn-in pixel drift (`±4 pt`), Night Red low-blue-light monochrome tint, dimming veil, and blackout-to-reveal entrance ceremony.
 - **Auto-hiding floating HUD (`DeskStandHUD`)** — tap anywhere to reveal page pills, Night Red, Dim, Stay Awake (`isIdleTimerDisabled`), custom app controls, and automatic 4.5-second dismissal.
-- **Accidental-trigger protection** — passive window touch observer inhibits automatic rotation while scrolling or holding in portrait, then enforces a 3.5-second cooldown after finger release.
-- **Zero dependencies & Swift 6.2 strict concurrency** — Apple system frameworks only (`SwiftUI`, `UIKit`, `CoreMotion`, `Observation`, `Foundation`), iOS 26+ / macOS 26+, with 17 unit tests.
+- **Accidental-trigger protection** — portrait gestures block auto-open until 3.5 seconds after release. On devices with motion sensors, ordinary portrait touches update the motion monitor without refreshing the container.
+- **Zero dependencies & Swift 6.2 strict concurrency** — Apple system frameworks only (`SwiftUI`, `UIKit`, `CoreMotion`, `Observation`, `Foundation`), iOS 26+ / macOS 26+.
 
 | Foldable Postures (`DeskStandPosture`) | OLED Protection & Controls |
 |---|---|
@@ -38,7 +38,7 @@ Add `DeskStandKit` to your `Package.swift` or Xcode Package Dependencies:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/LeiZiKang/DeskStandKit.git", from: "1.0.0")
+    .package(url: "https://github.com/LeiZiKang/DeskStandKit.git", from: "1.1.1")
 ]
 ```
 

@@ -1,7 +1,6 @@
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
-import UIKit.UIGestureRecognizerSubclass
 #endif
 
 /// Root container that pairs an app hierarchy with a full-screen StandBy desk mode.
@@ -28,9 +27,7 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @State private var lastPortraitTouchAt: Date = .distantPast
-    @State private var activePortraitTouching = false
-    @State private var touchCooldownActive = false
+    @State private var touchGate = DeskStandTouchGate()
     @State private var isCharging = false
     @State private var ceremonyPhase: DeskStandCeremonyPhase = .idle
     @State private var ceremonyStarted = false
@@ -88,7 +85,7 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
     }
 
     private var canAutoOpen: Bool {
-        canMonitorAutomatically && !activePortraitTouching && !touchCooldownActive
+        canMonitorAutomatically && !touchGate.isSuppressingAutoOpen
     }
 
     private var landscapeReady: Bool {
@@ -183,7 +180,7 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
                             if hasAccelerometer {
                                 motionMonitor.dismissLandscape()
                             } else {
-                                recordPortraitTouch()
+                                touchGate.recordPortraitTouch()
                             }
                         }
                         DeskStandOrientationController.shared.releaseToPortrait()
@@ -196,7 +193,7 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
                         #if canImport(UIKit)
                         .background(
                             DeskStandPassiveTouchObserver(isEnabled: !isActive) { touching in
-                                handlePortraitTouchState(touching)
+                                touchGate.touchChanged(touching)
                             }
                         )
                         #endif
@@ -220,8 +217,17 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
                                              outerCover: isOuterCoverScreen), initial: true) { _, mode in
                     motionMonitor.update(mode)
                 }
-                .onChange(of: (activePortraitTouching || touchCooldownActive) && !isManuallyPresented, initial: true) { _, coolingDown in
-                    motionMonitor.coolingDown = coolingDown
+                .onChange(of: DeskStandTouchGate.Context(
+                    canMonitor: canMonitorAutomatically,
+                    isManual: isManuallyPresented,
+                    hasAccelerometer: hasAccelerometer,
+                    isWideScreen: isWideScreen,
+                    isPartiallyOpen: effectiveHinge == .partiallyOpen,
+                    isHorizontalFoldActive: isHorizontalFoldActive
+                ), initial: true) { _, context in
+                    touchGate.configure(context) { [weak motionMonitor] coolingDown in
+                        motionMonitor?.coolingDown = coolingDown
+                    }
                 }
                 .onChange(of: isManuallyPresented) { _, presented in
                     if presented {
@@ -295,30 +301,6 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
         }
         .onDeskStandHingeStatusChange { hingeStatus = $0 }
         .onDeskStandCutoutEdgeChange { cutoutEdge = $0 }
-        .task(id: touchCooldownActive) {
-            guard touchCooldownActive else { return }
-            // Extend one timer during a drag instead of scheduling work for every event.
-            while !Task.isCancelled {
-                let remaining = 3.5 - Date().timeIntervalSince(lastPortraitTouchAt)
-                guard remaining > 0 else {
-                    touchCooldownActive = false
-                    return
-                }
-                try? await Task.sleep(for: .seconds(remaining))
-            }
-        }
-    }
-
-    private func recordPortraitTouch() {
-        lastPortraitTouchAt = Date()
-        touchCooldownActive = true
-    }
-
-    private func handlePortraitTouchState(_ isTouching: Bool) {
-        activePortraitTouching = isTouching
-        if !isTouching {
-            recordPortraitTouch()
-        }
     }
 
     #if canImport(UIKit)
@@ -358,11 +340,14 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
                 ?? DeskStandOrientationController.preferredManualLandscape(isOuterCoverScreen: isOuterCoverScreen)
             return .anyLandscape(preferredInitialSide: initial)
         }
+        if !hasAccelerometer {
+            return canMonitorAutomatically && !touchGate.isSuppressingSimulatedRotation ? .unlocked : .system
+        }
         guard canAutoOpen else { return .system }
         if let settled = motionMonitor.settledLandscape {
             return preferences.bypassPortraitLock ? .landscape(settled) : .unlocked
         }
-        return !hasAccelerometer ? .unlocked : .system
+        return .system
     }
 
     private func applyRotation(_ rotation: Rotation) {
@@ -431,139 +416,3 @@ private struct DeskStandVerticalBarModifier: ViewModifier {
         #endif
     }
 }
-
-#if canImport(UIKit)
-/// Tracks active window touches across their entire touch->move->lift lifecycle without ever transitioning
-/// to `.began`/`.changed` or preventing other recognizers, so prolonged scrolls, drags, or `Quick Switch`
-/// long presses inhibit StandBy continuously and start the 3.5s cooldown only after finger release.
-private struct DeskStandPassiveTouchObserver: UIViewRepresentable {
-    let isEnabled: Bool
-    let onTouchStateChange: (Bool) -> Void
-
-    func makeUIView(context: Context) -> TouchObserverHostView {
-        let view = TouchObserverHostView()
-        view.isUserInteractionEnabled = false
-        view.backgroundColor = .clear
-        view.update(isEnabled: isEnabled, onTouchStateChange: onTouchStateChange)
-        return view
-    }
-
-    func updateUIView(_ uiView: TouchObserverHostView, context: Context) {
-        uiView.update(isEnabled: isEnabled, onTouchStateChange: onTouchStateChange)
-    }
-
-    static func dismantleUIView(_ uiView: TouchObserverHostView, coordinator: ()) {
-        uiView.detachRecognizer()
-    }
-}
-
-private final class TouchObserverHostView: UIView {
-    private var isEnabled = true
-    private var onTouchStateChange: ((Bool) -> Void)?
-    private weak var observedWindow: UIWindow?
-    private lazy var recognizer: PassiveTouchGestureRecognizer = {
-        let gesture = PassiveTouchGestureRecognizer(target: nil, action: nil)
-        gesture.cancelsTouchesInView = false
-        gesture.delaysTouchesBegan = false
-        gesture.delaysTouchesEnded = false
-        return gesture
-    }()
-
-    func update(isEnabled: Bool, onTouchStateChange: @escaping (Bool) -> Void) {
-        self.isEnabled = isEnabled
-        self.onTouchStateChange = onTouchStateChange
-        if !isEnabled {
-            recognizer.clearTrackedTouches()
-        }
-        recognizer.isEnabled = isEnabled
-        recognizer.onTouchStateChange = { [weak self] touching in
-            guard let self, self.isEnabled else { return }
-            self.onTouchStateChange?(touching)
-        }
-        attachIfNeeded()
-    }
-
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        attachIfNeeded()
-    }
-
-    func detachRecognizer() {
-        recognizer.clearTrackedTouches()
-        observedWindow?.removeGestureRecognizer(recognizer)
-        observedWindow = nil
-    }
-
-    private func attachIfNeeded() {
-        if observedWindow !== window {
-            observedWindow?.removeGestureRecognizer(recognizer)
-            observedWindow = window
-            if let window {
-                window.addGestureRecognizer(recognizer)
-            }
-        }
-    }
-}
-
-private final class PassiveTouchGestureRecognizer: UIGestureRecognizer, UIGestureRecognizerDelegate {
-    var onTouchStateChange: ((Bool) -> Void)?
-    private var activeTouches: Set<ObjectIdentifier> = []
-
-    override init(target: Any?, action: Selector?) {
-        super.init(target: target, action: action)
-        self.delegate = self
-    }
-
-    func clearTrackedTouches() {
-        guard !activeTouches.isEmpty else { return }
-        activeTouches.removeAll()
-        onTouchStateChange?(false)
-    }
-
-    override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
-    override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
-
-    func gestureRecognizer(
-        _ gestureRecognizer: UIGestureRecognizer,
-        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
-    ) -> Bool {
-        true
-    }
-
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        super.touchesBegan(touches, with: event)
-        let wasEmpty = activeTouches.isEmpty
-        for touch in touches {
-            activeTouches.insert(ObjectIdentifier(touch))
-        }
-        if wasEmpty && !activeTouches.isEmpty {
-            onTouchStateChange?(true)
-        }
-    }
-
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-        super.touchesEnded(touches, with: event)
-        removeTouches(touches)
-    }
-
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
-        super.touchesCancelled(touches, with: event)
-        removeTouches(touches)
-    }
-
-    override func reset() {
-        super.reset()
-        clearTrackedTouches()
-    }
-
-    private func removeTouches(_ touches: Set<UITouch>) {
-        for touch in touches {
-            activeTouches.remove(ObjectIdentifier(touch))
-        }
-        if activeTouches.isEmpty {
-            onTouchStateChange?(false)
-            state = .failed
-        }
-    }
-}
-#endif
