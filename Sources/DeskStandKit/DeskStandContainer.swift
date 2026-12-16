@@ -36,6 +36,7 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
     @State private var ceremonyStarted = false
     @State private var ceremonyTask: Task<Void, Never>?
     @State private var hingeStatus: DeskStandHingeStatus = .unavailable
+    @State private var cutoutEdge: DeskStandCutoutEdge = .none
     @State private var dismissedDuoPosture: DeskStandPosture?
     @State private var rememberedOuterCover = false
     #if canImport(UIKit)
@@ -168,6 +169,7 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
                     foldDivision: foldDivision,
                     occlusionInsets: occlusionInsets,
                     safeAreaInsets: geo.safeAreaInsets,
+                    cutoutEdge: cutoutEdge,
                     containerSize: geo.size,
                     onExit: {
                         withAnimation(.easeInOut(duration: 0.22)) {
@@ -292,6 +294,7 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
             }
         }
         .onDeskStandHingeStatusChange { hingeStatus = $0 }
+        .onDeskStandCutoutEdgeChange { cutoutEdge = $0 }
         .task(id: touchCooldownActive) {
             guard touchCooldownActive else { return }
             // Extend one timer during a drag instead of scheduling work for every event.

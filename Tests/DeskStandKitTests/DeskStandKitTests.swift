@@ -381,4 +381,78 @@ final class DeskStandKitTests: XCTestCase {
         prefs2.reset(defaultPageID: "console")
         XCTAssertTrue(prefs2.duoHalfFoldStandByEnabled)
     }
+
+    func testEdgeMarginResolverReclaimsOppositeDynamicIslandSideInLandscape() {
+        let slabSafe = SwiftUI.EdgeInsets(top: 0, leading: 62, bottom: 21, trailing: 62)
+
+        // Charging port on right (.landscapeRight -> Dynamic Island on .leading), no corner exit button:
+        let leadingCutout = DeskStandEdgeMarginResolver.resolve(
+            safeArea: slabSafe,
+            occlusion: SwiftUI.EdgeInsets(),
+            isLandscape: true,
+            posture: .slabLandscape,
+            cutoutEdge: .leading,
+            reservesCornerExitGutter: false
+        )
+        XCTAssertEqual(leadingCutout.leading, 54, accuracy: 0.5)
+        XCTAssertEqual(leadingCutout.trailing, 14, accuracy: 0.5)
+        XCTAssertEqual(leadingCutout.top, 0)
+        XCTAssertEqual(leadingCutout.bottom, 0)
+
+        // Charging port on left (.landscapeLeft -> Dynamic Island on .trailing), no corner exit button:
+        let trailingCutout = DeskStandEdgeMarginResolver.resolve(
+            safeArea: slabSafe,
+            occlusion: SwiftUI.EdgeInsets(),
+            isLandscape: true,
+            posture: .slabLandscape,
+            cutoutEdge: .trailing,
+            reservesCornerExitGutter: false
+        )
+        XCTAssertEqual(trailingCutout.leading, 14, accuracy: 0.5)
+        XCTAssertEqual(trailingCutout.trailing, 54, accuracy: 0.5)
+
+        // Opt-in corner exit button adds 50pt gutter on trailing edge only when requested:
+        let withCornerExit = DeskStandEdgeMarginResolver.resolve(
+            safeArea: slabSafe,
+            occlusion: SwiftUI.EdgeInsets(),
+            isLandscape: true,
+            posture: .slabLandscape,
+            cutoutEdge: .leading,
+            reservesCornerExitGutter: true
+        )
+        XCTAssertEqual(withCornerExit.leading, 54, accuracy: 0.5)
+        XCTAssertEqual(withCornerExit.trailing, 64, accuracy: 0.5)
+
+        // iPhone Duo Tent outer cover (safeArea = 0, camera punch-hole occlusion = 44pt trailing):
+        let duoTent = DeskStandEdgeMarginResolver.resolve(
+            safeArea: SwiftUI.EdgeInsets(),
+            occlusion: SwiftUI.EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 44),
+            isLandscape: true,
+            posture: .duoTent,
+            cutoutEdge: .trailing,
+            reservesCornerExitGutter: true
+        )
+        XCTAssertEqual(duoTent.leading, 0)
+        XCTAssertEqual(duoTent.trailing, 44)
+
+        // Unknown cutout edge falls back safely to symmetric safeArea insets:
+        let fallback = DeskStandEdgeMarginResolver.resolve(
+            safeArea: slabSafe,
+            occlusion: SwiftUI.EdgeInsets(),
+            isLandscape: true,
+            posture: .slabLandscape,
+            cutoutEdge: .none,
+            reservesCornerExitGutter: false
+        )
+        XCTAssertEqual(fallback.leading, 62)
+        XCTAssertEqual(fallback.trailing, 62)
+    }
+
+    #if canImport(UIKit) && os(iOS)
+    func testCutoutEdgeMapsUIKitLandscapeOrientations() {
+        XCTAssertEqual(DeskStandCutoutEdge.from(interfaceOrientation: .landscapeRight), .leading)
+        XCTAssertEqual(DeskStandCutoutEdge.from(interfaceOrientation: .landscapeLeft), .trailing)
+        XCTAssertEqual(DeskStandCutoutEdge.from(interfaceOrientation: .portrait), .none)
+    }
+    #endif
 }

@@ -120,6 +120,95 @@ public enum DeskStandOcclusionAvoidance {
     }
 }
 
+/// Physical display edge currently holding a Dynamic Island or sensor-housing cutout in landscape.
+public enum DeskStandCutoutEdge: Equatable, Hashable, Sendable {
+    /// Portrait, flat display without a side cutout, or cutout edge not yet known.
+    case none
+    /// Cutout sits along the leading edge (UIKit `.landscapeRight` — charging port on the right).
+    case leading
+    /// Cutout sits along the trailing edge (UIKit `.landscapeLeft` — charging port on the left).
+    case trailing
+
+    #if canImport(UIKit) && os(iOS)
+    public static func from(interfaceOrientation: UIInterfaceOrientation) -> DeskStandCutoutEdge {
+        switch interfaceOrientation {
+        case .landscapeRight: return .leading
+        case .landscapeLeft: return .trailing
+        default: return .none
+        }
+    }
+    #endif
+}
+
+/// Resolves asymmetric edge-to-edge padding for full-screen OLED StandBy stages so
+/// Dynamic Island clearance is reserved only on the actual physical cutout side while
+/// reclaiming the clean opposite edge in landscape.
+public enum DeskStandEdgeMarginResolver {
+    /// Safe-area insets above this threshold indicate a notch or Dynamic Island rather than
+    /// a flat display edge or outer-cover bezel.
+    public static let cutoutSafeAreaThreshold: CGFloat = 24
+
+    /// Minimum horizontal clearance kept on the physical Dynamic Island side so cards stay
+    /// clear of the ~48pt pill even during ±4pt burn-in pixel drift.
+    public static let minimumCutoutClearance: CGFloat = 54
+
+    /// Tight concentric margin kept along the opposite clean OLED edge in landscape.
+    public static let cleanLandscapeEdgeInset: CGFloat = 14
+
+    /// Computes final stage margins for a page given live safe areas, hardware occlusions,
+    /// active posture, physical cutout edge, and whether a permanent corner exit button is shown.
+    public static func resolve(
+        safeArea: EdgeInsets,
+        occlusion: EdgeInsets,
+        isLandscape: Bool,
+        posture: DeskStandPosture,
+        cutoutEdge: DeskStandCutoutEdge,
+        reservesCornerExitGutter: Bool
+    ) -> EdgeInsets {
+        let trailingGutter: CGFloat = (reservesCornerExitGutter && !posture.isDuoHalfFold) ? 50 : 0
+
+        guard isLandscape, !posture.isDuoHalfFold else {
+            return EdgeInsets(
+                top: occlusion.top,
+                leading: max(safeArea.leading, occlusion.leading),
+                bottom: occlusion.bottom,
+                trailing: max(safeArea.trailing + trailingGutter, occlusion.trailing)
+            )
+        }
+
+        let leadingBase: CGFloat
+        let trailingBase: CGFloat
+        switch cutoutEdge {
+        case .leading:
+            leadingBase = trimmedCutoutInset(for: safeArea.leading)
+            trailingBase = trimmedCleanEdgeInset(for: safeArea.trailing)
+        case .trailing:
+            leadingBase = trimmedCleanEdgeInset(for: safeArea.leading)
+            trailingBase = trimmedCutoutInset(for: safeArea.trailing)
+        case .none:
+            leadingBase = safeArea.leading
+            trailingBase = safeArea.trailing
+        }
+
+        return EdgeInsets(
+            top: occlusion.top,
+            leading: max(leadingBase, occlusion.leading),
+            bottom: occlusion.bottom,
+            trailing: max(trailingBase + trailingGutter, occlusion.trailing)
+        )
+    }
+
+    private static func trimmedCutoutInset(for safeSide: CGFloat) -> CGFloat {
+        guard safeSide > cutoutSafeAreaThreshold else { return safeSide }
+        return min(safeSide, max(minimumCutoutClearance, safeSide - 8))
+    }
+
+    private static func trimmedCleanEdgeInset(for safeSide: CGFloat) -> CGFloat {
+        guard safeSide > cutoutSafeAreaThreshold else { return safeSide }
+        return min(safeSide, cleanLandscapeEdgeInset)
+    }
+}
+
 // MARK: - Internal Foldable Environment Readers
 
 extension View {
@@ -157,6 +246,16 @@ extension View {
     func onDeskStandHingeStatusChange(_ action: @escaping (DeskStandHingeStatus) -> Void) -> some View {
         #if canImport(UIKit) && os(iOS)
         background(DeskStandHingeObserverView(onStatusChange: action).allowsHitTesting(false))
+        #else
+        self
+        #endif
+    }
+
+    /// Observes the active window scene's interface orientation to report which landscape edge holds
+    /// the physical Dynamic Island / sensor cutout with zero layout footprint.
+    func onDeskStandCutoutEdgeChange(_ action: @escaping (DeskStandCutoutEdge) -> Void) -> some View {
+        #if canImport(UIKit) && os(iOS)
+        background(DeskStandCutoutEdgeObserverView(onEdgeChange: action).allowsHitTesting(false))
         #else
         self
         #endif
@@ -250,6 +349,76 @@ private struct DeskStandHingeObserverView: UIViewRepresentable {
             lastReported = status
             onStatusChange(status)
         }
+    }
+}
+
+private struct DeskStandCutoutEdgeObserverView: UIViewRepresentable {
+    let onEdgeChange: (DeskStandCutoutEdge) -> Void
+
+    func makeUIView(context: Context) -> CutoutEdgeProbeView {
+        let view = CutoutEdgeProbeView(frame: .zero)
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        view.onEdgeChange = onEdgeChange
+        return view
+    }
+
+    func updateUIView(_ uiView: CutoutEdgeProbeView, context: Context) {
+        uiView.onEdgeChange = onEdgeChange
+        uiView.refreshEdge()
+    }
+
+    static func dismantleUIView(_ uiView: CutoutEdgeProbeView, coordinator: ()) {
+        uiView.stopObserving()
+    }
+}
+
+private final class CutoutEdgeProbeView: UIView {
+    var onEdgeChange: ((DeskStandCutoutEdge) -> Void)?
+    private var lastReported: DeskStandCutoutEdge?
+    private var orientationObserver: NSObjectProtocol?
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil {
+            startObservingIfNeeded()
+            refreshEdge()
+        } else {
+            stopObserving()
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        refreshEdge()
+    }
+
+    private func startObservingIfNeeded() {
+        guard orientationObserver == nil else { return }
+        orientationObserver = NotificationCenter.default.addObserver(
+            forName: UIDevice.orientationDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.refreshEdge()
+            }
+        }
+    }
+
+    func stopObserving() {
+        if let orientationObserver {
+            NotificationCenter.default.removeObserver(orientationObserver)
+            self.orientationObserver = nil
+        }
+    }
+
+    func refreshEdge() {
+        guard let scene = window?.windowScene else { return }
+        let edge = DeskStandCutoutEdge.from(interfaceOrientation: scene.effectiveGeometry.interfaceOrientation)
+        guard edge != lastReported else { return }
+        lastReported = edge
+        onEdgeChange?(edge)
     }
 }
 #endif

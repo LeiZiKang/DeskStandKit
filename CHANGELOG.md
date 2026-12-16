@@ -4,6 +4,15 @@ All notable changes to `DeskStandKit` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-17
+
+### Added
+- **Asymmetric Dynamic Island Margin Resolution (`DeskStandCutoutEdge`, `DeskStandEdgeMarginResolver`)**: Observes the active window scene's interface orientation to detect which physical landscape edge holds the Dynamic Island / sensor housing (`.leading` vs `.trailing`), reserving tight clearance (`54pt`, safe under `±4pt` burn-in drift) only on the actual cutout edge and reclaiming the clean opposite edge down to `14pt` (+100pt usable OLED width on slab iPhones).
+- **Opt-In Corner Exit Button (`DeskStandStage(..., showsCornerExitButton: Bool = false)`)**: Defaults to `false` so landscape StandBy stages present a pure, full-bleed desk console without a persistent corner `✕` button or `50pt` trailing gutter. Tapping anywhere still reveals the auto-hiding `DeskStandHUD` (with its accessible `deskstand.hud.exit` button), and rotating back to portrait or unfolding exits automatically.
+
+### Fixed
+- Kept `DeskStandTabletopSplit` and iPhone Duo half-fold (`Tent ∧` / `Tabletop L`) edge padding unaffected while preserving camera punch-hole `occlusionInsets`.
+
 ## [1.0.0] - 2026-12-15
 
 ### Added

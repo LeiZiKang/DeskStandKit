@@ -55,6 +55,8 @@ public struct DeskStandContext: Sendable {
     public let occlusionInsets: EdgeInsets
     /// System safe-area insets captured by `DeskStandContainer` before entering the full-bleed stage.
     public let safeAreaInsets: EdgeInsets
+    /// Physical landscape edge holding the Dynamic Island or sensor housing, when known.
+    public let cutoutEdge: DeskStandCutoutEdge
     /// Current container viewport size in points.
     public let containerSize: CGSize
     private let onExit: @MainActor @Sendable () -> Void
@@ -66,6 +68,7 @@ public struct DeskStandContext: Sendable {
         foldDivision: DeskStandFoldDivision? = nil,
         occlusionInsets: EdgeInsets = EdgeInsets(),
         safeAreaInsets: EdgeInsets = EdgeInsets(),
+        cutoutEdge: DeskStandCutoutEdge = .none,
         containerSize: CGSize,
         onExit: @escaping @MainActor @Sendable () -> Void = {}
     ) {
@@ -75,6 +78,7 @@ public struct DeskStandContext: Sendable {
         self.foldDivision = foldDivision
         self.occlusionInsets = occlusionInsets
         self.safeAreaInsets = safeAreaInsets
+        self.cutoutEdge = cutoutEdge
         self.containerSize = containerSize
         self.onExit = onExit
     }

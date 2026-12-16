@@ -155,6 +155,7 @@ struct DeskStandHUD<ExtraControls: View>: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(copy.exitLabel)
+            .accessibilityIdentifier("deskstand.hud.exit")
         }
         .padding(.horizontal, isCompactDock ? 7 : 10)
         .padding(.vertical, 6)

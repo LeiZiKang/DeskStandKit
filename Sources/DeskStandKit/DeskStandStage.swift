@@ -17,6 +17,7 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
     private let hudAutoHideDelay: Duration
     private let isPagingDisabled: Bool
     private let isTimelinePaused: Bool
+    private let showsCornerExitButton: Bool
     private let pageContent: (DeskStandPage, Date) -> PageContent
     private let extraControls: () -> ExtraControls
 
@@ -42,6 +43,7 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
         hudAutoHideDelay: Duration = .seconds(4.5),
         isPagingDisabled: Bool = false,
         isTimelinePaused: Bool = false,
+        showsCornerExitButton: Bool = false,
         @ViewBuilder pageContent: @escaping (DeskStandPage, Date) -> PageContent,
         @ViewBuilder extraControls: @escaping () -> ExtraControls = { EmptyView() }
     ) {
@@ -59,6 +61,7 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
         self.hudAutoHideDelay = hudAutoHideDelay
         self.isPagingDisabled = isPagingDisabled
         self.isTimelinePaused = isTimelinePaused
+        self.showsCornerExitButton = showsCornerExitButton
         self.pageContent = pageContent
         self.extraControls = extraControls
 
@@ -166,10 +169,10 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
                     .transition(.opacity)
             }
 
-            if showsExit { overlayStack }
+            if showsHUD { overlayStack }
         }
         .overlay(alignment: .topTrailing) {
-            if showsExit {
+            if showsCornerExit {
                 Button { context.exit() } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 13, weight: .bold))
@@ -184,7 +187,7 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
                 .accessibilityIdentifier("deskstand.exit.landscapeCorner")
                 .opacity(hudVisible ? 0.92 : 0.48)
                 .padding(.top, max(12, context.occlusionInsets.top + 8))
-                .padding(.trailing, max(context.safeAreaInsets.trailing, 0) + 4)
+                .padding(.trailing, max(resolvedPageMargins.trailing - 46, 8))
                 .offset(drift)
             }
         }
@@ -193,7 +196,19 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
         .animation(.spring(response: 0.30, dampingFraction: 0.86), value: hudVisible)
     }
 
-    private var showsExit: Bool { !isPagingDisabled || context.posture.isDuoHalfFold }
+    private var showsHUD: Bool { !isPagingDisabled || context.posture.isDuoHalfFold }
+    private var showsCornerExit: Bool { showsCornerExitButton && showsHUD }
+
+    private var resolvedPageMargins: EdgeInsets {
+        DeskStandEdgeMarginResolver.resolve(
+            safeArea: context.safeAreaInsets,
+            occlusion: context.occlusionInsets,
+            isLandscape: context.isLandscape,
+            posture: context.posture,
+            cutoutEdge: context.cutoutEdge,
+            reservesCornerExitGutter: showsCornerExit
+        )
+    }
 
     private var effectiveBackground: Color {
         preferences.tone == .nightRed ? .black : backgroundColor
@@ -227,14 +242,12 @@ public struct DeskStandStage<PageContent: View, ExtraControls: View>: View {
     }
 
     private func paddedPage(_ page: DeskStandPage, now: Date) -> some View {
-        let safe = context.safeAreaInsets
-        let occ = context.occlusionInsets
-        let trailingGutter: CGFloat = (showsExit && !context.posture.isDuoHalfFold) ? 50 : 0
+        let margins = resolvedPageMargins
         return pageContent(page, now)
-            .padding(.top, occ.top)
-            .padding(.bottom, occ.bottom)
-            .padding(.leading, max(safe.leading, occ.leading))
-            .padding(.trailing, max(safe.trailing + trailingGutter, occ.trailing))
+            .padding(.top, margins.top)
+            .padding(.bottom, margins.bottom)
+            .padding(.leading, margins.leading)
+            .padding(.trailing, margins.trailing)
     }
 
     private var overlayStack: some View {
