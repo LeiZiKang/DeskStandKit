@@ -97,7 +97,7 @@
     <header class="topbar">
       <div class="brand">
         <span>DeskStandKit</span>
-        <span class="pill">v1.1.1 · MIT</span>
+        <span class="pill">v1.1.2 · MIT</span>
       </div>
       <nav class="nav">
         <a href="https://github.com/LeiZiKang/DeskStandKit">GitHub</a>
@@ -139,7 +139,7 @@
         <pre id="spmSnippet">dependencies: [
     .package(
         url: "https://github.com/LeiZiKang/DeskStandKit.git",
-        from: "1.1.1"
+        from: "1.1.2"
     )
 ]</pre>
       </section>
@@ -159,7 +159,7 @@
         <strong data-i18n="cadenceTitle">Update Cadence &amp; Releases</strong>
         <span id="cadenceSummary" style="font-size:12px;color:var(--muted);">Loading git activity…</span>
       </div>
-      <p data-i18n="touchRelease">v1.1.1 keeps ordinary portrait touches off the SwiftUI update path on motion-equipped devices and preserves the 3.5-second cooldown.</p>
+      <p data-i18n="touchRelease">v1.1.2 starts the rotation cooldown before leaving manual mode in either orientation on Simulator. Portrait touches on motion-equipped devices still avoid container updates.</p>
       <div id="cadenceBars" class="cadence-bars"></div>
     </section>
 
@@ -189,7 +189,7 @@
         lim1: "100% on-device: zero analytics, zero network calls, Apple system frameworks only.",
         lim2: "Powers in-app foreground OLED StandBy; system Lock-Screen StandBy stays in WidgetKit.",
         lim3: "iOS 27.1+ foldable APIs (UIHingeInteraction, reservedRegions) are availability-gated; gracefully degrades to slab StandBy on iOS 26.",
-        touchRelease: "v1.1.1 keeps ordinary portrait touches off the SwiftUI update path on motion-equipped devices and preserves the 3.5-second cooldown.",
+        touchRelease: "v1.1.2 starts the rotation cooldown before leaving manual mode in either orientation on Simulator. Portrait touches on motion-equipped devices still avoid container updates.",
         cadenceTitle: "Update Cadence & Releases"
       },
       zh: {
@@ -211,7 +211,7 @@
         lim1: "100% 本机运行：零埋点、零网络请求，仅依赖 Apple 系统框架。",
         lim2: "用于 App 前台全屏 OLED 桌面仪表盘；系统锁屏 StandBy 仍归属 WidgetKit。",
         lim3: "iOS 27.1+ 折叠屏 API（UIHingeInteraction、reservedRegions）均有可用性保护，iOS 26 上自动降级为标准横屏待机。",
-        touchRelease: "v1.1.1 在配备加速度计的设备上避免普通竖屏触摸导致容器刷新，并保留松手后的 3.5 秒冷却。",
+        touchRelease: "v1.1.2 在模拟器横屏或竖屏退出手动模式前先启动旋转冷却。配备加速度计的设备上，普通竖屏触摸仍不会触发容器刷新。",
         cadenceTitle: "更新节奏与版本"
       }
     };
@@ -356,7 +356,7 @@
         return `<div class="cadence-bar${(w.commits || 0) > 0 ? " active" : ""}" style="height:${h}px" title="${w.date || ""}: ${w.commits || 0} commits"></div>`;
       }).join("");
     }).catch(() => {
-      document.getElementById("cadenceSummary").textContent = "v1.1.1 released 2026-12-17";
+      document.getElementById("cadenceSummary").textContent = "v1.1.2 released 2026-12-17";
     });
 
     applyLang();

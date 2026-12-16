@@ -169,6 +169,10 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
                     cutoutEdge: cutoutEdge,
                     containerSize: geo.size,
                     onExit: {
+                        #if canImport(UIKit)
+                        touchGate.prepareForExit(isManual: isManuallyPresented, isLandscape: isLandscape,
+                                                 hasAccelerometer: hasAccelerometer) { motionMonitor.dismissLandscape() }
+                        #endif
                         withAnimation(.easeInOut(duration: 0.22)) {
                             isManuallyPresented = false
                             if liveDuoPosture != .inactive {
@@ -176,13 +180,6 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
                             }
                         }
                         #if canImport(UIKit)
-                        if isLandscape {
-                            if hasAccelerometer {
-                                motionMonitor.dismissLandscape()
-                            } else {
-                                touchGate.recordPortraitTouch()
-                            }
-                        }
                         DeskStandOrientationController.shared.releaseToPortrait()
                         #endif
                     }
@@ -225,8 +222,8 @@ public struct DeskStandContainer<Portrait: View, Stand: View>: View {
                     isPartiallyOpen: effectiveHinge == .partiallyOpen,
                     isHorizontalFoldActive: isHorizontalFoldActive
                 ), initial: true) { _, context in
-                    touchGate.configure(context) { [weak motionMonitor] coolingDown in
-                        motionMonitor?.coolingDown = coolingDown
+                    touchGate.configure(context) { [weak monitor = motionMonitor] coolingDown in
+                        monitor?.coolingDown = coolingDown
                     }
                 }
                 .onChange(of: isManuallyPresented) { _, presented in

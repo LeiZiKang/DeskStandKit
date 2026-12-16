@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-17
+
+### Fixed
+- Arm dismissal before clearing manual presentation in both orientations. Simulator rotation and auto-open now observe the same 3.5-second cooldown, including when exiting a portrait stage.
+
 ## [1.1.1] - 2026-12-17
 
 ### Fixed

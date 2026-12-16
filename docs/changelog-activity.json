@@ -2,7 +2,7 @@
   "generatedAt": "2026-12-16",
   "startDate": "2026-12-10",
   "latestDate": "2026-12-17",
-  "totalCommits": 6,
+  "totalCommits": 7,
   "activeDays": 3,
   "windowDays": 14,
   "days": [
@@ -44,39 +44,39 @@
     },
     {
       "date": "2026-12-17",
-      "commits": 1,
-      "cumulative": 6,
-      "milestone": "v1.1.1 / v1.1.0"
+      "commits": 2,
+      "cumulative": 7,
+      "milestone": "v1.1.2 / v1.1.1 / v1.1.0"
     },
     {
       "date": "2026-12-18",
       "commits": 0,
-      "cumulative": 6
+      "cumulative": 7
     },
     {
       "date": "2026-12-19",
       "commits": 0,
-      "cumulative": 6
+      "cumulative": 7
     },
     {
       "date": "2026-12-20",
       "commits": 0,
-      "cumulative": 6
+      "cumulative": 7
     },
     {
       "date": "2026-12-21",
       "commits": 0,
-      "cumulative": 6
+      "cumulative": 7
     },
     {
       "date": "2026-12-22",
       "commits": 0,
-      "cumulative": 6
+      "cumulative": 7
     },
     {
       "date": "2026-12-23",
       "commits": 0,
-      "cumulative": 6
+      "cumulative": 7
     }
   ]
 }

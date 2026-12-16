@@ -40,8 +40,7 @@ final class DeskStandTouchGate {
     // A simulator has no motion samples to unlock rotation after returning to
     // portrait. Its rotation observer must also see expiry outside wide layouts.
     var isSuppressingSimulatedRotation: Bool {
-        access(keyPath: \.isSuppressingSimulatedRotation)
-        return isSuppressingAutoOpen
+        isSuppressingAutoOpen
     }
 
     func configure(_ context: Context, updateMotion: @escaping (Bool) -> Void) {
@@ -56,6 +55,16 @@ final class DeskStandTouchGate {
             timer?.cancel()
             timer = nil
             setBlocked(true)
+        } else {
+            recordPortraitTouch()
+        }
+    }
+
+    /// Arm suppression before clearing the manual binding can reevaluate rotation.
+    func prepareForExit(isManual: Bool, isLandscape: Bool, hasAccelerometer: Bool, dismissLandscape: () -> Void) {
+        guard isManual || isLandscape else { return }
+        if hasAccelerometer {
+            dismissLandscape()
         } else {
             recordPortraitTouch()
         }
@@ -86,10 +95,9 @@ final class DeskStandTouchGate {
 
     private func setBlocked(_ value: Bool) {
         guard blocked != value else { return }
-        if context?.needsPresentationUpdate == true {
+        // Both readers track one mutation, including before manual exit updates the context.
+        if let context, !context.hasAccelerometer || context.needsPresentationUpdate {
             withMutation(keyPath: \.isSuppressingAutoOpen) { blocked = value }
-        } else if let context, context.canMonitor, !context.hasAccelerometer, !context.isManual {
-            withMutation(keyPath: \.isSuppressingSimulatedRotation) { blocked = value }
         } else {
             blocked = value
         }
