@@ -54,4 +54,4 @@ dependencies: [
 
 ## 许可证
 
-MIT — 详见 [LICENSE](./LICENSE)。
+MIT + No Capture (`MITNC-1.1`) — 详见 [LICENSE](./LICENSE)。

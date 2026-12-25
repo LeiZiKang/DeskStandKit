@@ -139,4 +139,4 @@ See [CHANGELOG.md](./CHANGELOG.md) for release notes.
 
 ## License
 
-MIT — see [LICENSE](./LICENSE).
+MIT + No Capture (`MITNC-1.1`) — see [LICENSE](./LICENSE).
