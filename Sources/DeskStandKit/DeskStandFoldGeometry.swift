@@ -359,23 +359,23 @@ private struct DeskStandCutoutEdgeObserverView: UIViewRepresentable {
         let view = CutoutEdgeProbeView(frame: .zero)
         view.isUserInteractionEnabled = false
         view.backgroundColor = .clear
-        view.onEdgeChange = onEdgeChange
+        view.delivery.onChange = onEdgeChange
         return view
     }
 
     func updateUIView(_ uiView: CutoutEdgeProbeView, context: Context) {
-        uiView.onEdgeChange = onEdgeChange
+        uiView.delivery.onChange = onEdgeChange
         uiView.refreshEdge()
     }
 
     static func dismantleUIView(_ uiView: CutoutEdgeProbeView, coordinator: ()) {
+        uiView.delivery.onChange = nil
         uiView.stopObserving()
     }
 }
 
 private final class CutoutEdgeProbeView: UIView {
-    var onEdgeChange: ((DeskStandCutoutEdge) -> Void)?
-    private var lastReported: DeskStandCutoutEdge?
+    let delivery = DeskStandCutoutDelivery()
     private var orientationObserver: NSObjectProtocol?
 
     override func didMoveToWindow() {
@@ -407,6 +407,7 @@ private final class CutoutEdgeProbeView: UIView {
     }
 
     func stopObserving() {
+        delivery.reset()
         if let orientationObserver {
             NotificationCenter.default.removeObserver(orientationObserver)
             self.orientationObserver = nil
@@ -416,9 +417,7 @@ private final class CutoutEdgeProbeView: UIView {
     func refreshEdge() {
         guard let scene = window?.windowScene else { return }
         let edge = DeskStandCutoutEdge.from(interfaceOrientation: scene.effectiveGeometry.interfaceOrientation)
-        guard edge != lastReported else { return }
-        lastReported = edge
-        onEdgeChange?(edge)
+        delivery.submit(edge)
     }
 }
 #endif
