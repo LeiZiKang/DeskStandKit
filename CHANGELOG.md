@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-27
+
+### Fixed
+- Deliver the current cutout edge after UIKit finishes updating the view. This prevents a SwiftUI state mutation warning during rotation. The last edge wins when several changes arrive together, and detached views drop pending notifications.
+
+### Changed
+- This release includes the previously adopted [MIT + No Capture license (MITNC-1.1)](./LICENSE).
+
 ## [1.1.2] - 2026-12-17
 
 ### Fixed

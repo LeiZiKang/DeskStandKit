@@ -12,6 +12,7 @@
 
 - **原生 iPhone Duo 折叠屏感知（iOS 27.1+）**：通过 `UIHingeInteraction` 读取铰链状态，使用 `GeometryProxy.reservedRegions(kind: .division)` + `DeskStandTabletopSplit` 自动跨横折折痕上下分屏，并接入 `reservedRegions(kind: .occlusion)` 自动避让外屏角落摄像头挖孔。
 - **双侧横屏 `.landscape` 与竖屏锁定穿透**：同时支持 `.landscapeLeft` 与 `.landscapeRight`（iPhone Duo 外屏默认平直铰链朝上 `.landscapeLeft`，杜绝倒置 180°），配合 `CoreMotion` 重力迟滞算法，即使系统开了「竖屏方向锁定」，稳放在支架上也能自动进入桌面模式。
+- **开孔避让** — 旋转手机时，DeskStandKit 会等 UIKit 完成本轮视图更新，再按最新方向调整开孔一侧的留白。连续转向只应用最后一次结果。
 - **纯黑 OLED 舞台（`DeskStandStage`）**：全屏裁切多页横向滑动（零相邻页漏边）、30 秒低功耗刷新、防烧屏像素漂移（`±4 pt`）、低蓝光夜间红屏（Night Red）、暗化遮罩与入场仪式动画。
 - **轻触浮现 HUD（`DeskStandHUD`）**：轻触任意区域唤出翻页胶囊、夜间红屏、变暗、屏幕常亮（`isIdleTimerDisabled`）及 App 自定义快捷按钮，4.5 秒后自动隐退。
 - **误触保护**：竖屏滑动、长按期间暂停自动触发，松手后保持 3.5 秒冷却。在配备加速度计的设备上，普通竖屏触摸直接更新运动监测器，不触发容器刷新。
@@ -34,7 +35,7 @@ flowchart LR
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/LeiZiKang/DeskStandKit.git", from: "1.1.2")
+    .package(url: "https://github.com/LeiZiKang/DeskStandKit.git", from: "1.1.3")
 ]
 ```
 
